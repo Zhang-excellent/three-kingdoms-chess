@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 
-export const WEB_BACKEND_ORIGIN = 'https://47.95.251.153';
+export const WEB_BACKEND_ORIGIN = 'https://chess.zlydev.cn';
 export const ANDROID_WEBVIEW_ORIGIN = 'https://localhost';
 export const APP_BASE_PATH = '/three-chess';
 export const API_BASE_PATH = `${APP_BASE_PATH}/api`;

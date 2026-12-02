@@ -261,9 +261,9 @@ test('CORS whitelist and Android cross-site session cookies preserve web cookies
 
     const webRegistered = await api(origin, 'register', 'POST', {
       username: '网页同站会话', password: '1234', remember: true,
-    }, null, { Origin: 'https://47.95.251.153' });
+    }, null, { Origin: 'https://chess.zlydev.cn' });
     assert.equal(webRegistered.status, 200);
-    assert.equal(webRegistered.headers.get('access-control-allow-origin'), 'https://47.95.251.153');
+    assert.equal(webRegistered.headers.get('access-control-allow-origin'), 'https://chess.zlydev.cn');
     assert.match(webRegistered.setCookie ?? '', /SameSite=Lax/);
     assert.match(webRegistered.setCookie ?? '', /Secure/);
     assert.doesNotMatch(webRegistered.setCookie ?? '', /SameSite=None/);

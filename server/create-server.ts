@@ -23,7 +23,7 @@ import type { MistAck, MistMoveIntent, MistReceipt, MistState } from '../src/mis
 
 const PUBLIC_LOBBY = 'three-kingdoms-chess:public-lobby';
 const AUTH_COOKIE = 'three_chess_session';
-const WEB_ORIGIN = 'https://47.95.251.153';
+const WEB_ORIGINS = ['https://chess.zlydev.cn', 'https://47.95.251.153'];
 const ANDROID_ORIGIN = 'https://localhost';
 const LOCAL_DEVELOPMENT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
@@ -64,7 +64,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   const app = express();
   const httpServer = createServer(app);
   const allowedOrigins = new Set([
-    WEB_ORIGIN,
+    ...WEB_ORIGINS,
     ANDROID_ORIGIN,
     ...(process.env.NODE_ENV === 'production' ? [] : LOCAL_DEVELOPMENT_ORIGINS),
   ]);

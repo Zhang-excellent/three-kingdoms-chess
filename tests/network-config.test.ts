@@ -12,7 +12,7 @@ import {
 } from '../src/network-config.ts';
 
 test('web auth and Socket.IO keep same-origin relative endpoints', () => {
-  assert.equal(WEB_BACKEND_ORIGIN, 'https://47.95.251.153');
+  assert.equal(WEB_BACKEND_ORIGIN, 'https://chess.zlydev.cn');
   assert.equal(ANDROID_WEBVIEW_ORIGIN, 'https://localhost');
   assert.equal(API_BASE_PATH, '/three-chess/api');
   assert.equal(apiUrl('/auth/login', false), '/three-chess/api/auth/login');
@@ -30,15 +30,15 @@ test('native auth and Socket.IO use the production HTTPS backend with credential
   const relativeAvatar = '/three-chess/api/avatar/user-1?v=7';
   assert.equal(new URL(relativeAvatar, ANDROID_WEBVIEW_ORIGIN).href,
     'https://localhost/three-chess/api/avatar/user-1?v=7');
-  assert.equal(apiUrl('/auth/login', true), 'https://47.95.251.153/three-chess/api/auth/login');
-  assert.equal(apiUrl('games/recent', true), 'https://47.95.251.153/three-chess/api/games/recent');
+  assert.equal(apiUrl('/auth/login', true), 'https://chess.zlydev.cn/three-chess/api/auth/login');
+  assert.equal(apiUrl('games/recent', true), 'https://chess.zlydev.cn/three-chess/api/games/recent');
   assert.equal(apiRequestCredentials(true), 'include');
-  assert.equal(backendAssetUrl(relativeAvatar, true), 'https://47.95.251.153/three-chess/api/avatar/user-1?v=7');
+  assert.equal(backendAssetUrl(relativeAvatar, true), 'https://chess.zlydev.cn/three-chess/api/avatar/user-1?v=7');
   assert.equal(backendAssetUrl('images/guest-avatar.svg', true), 'images/guest-avatar.svg');
   assert.equal(backendAssetUrl('https://example.com/avatar.png', true), 'https://example.com/avatar.png');
   assert.equal(backendAssetUrl(null, true), null);
   assert.deepEqual(socketIoConfig(true), {
-    origin: 'https://47.95.251.153',
+    origin: 'https://chess.zlydev.cn',
     options: { path: '/three-chess/socket.io', withCredentials: true },
   });
 });

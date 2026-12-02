@@ -39,9 +39,9 @@ npm run dev
 
 ## Android APK
 
-Android 使用 Capacitor 8，默认 WebView 来源为 `https://localhost`。`src/network-config.ts` 统一判断运行环境：网页继续使用 `/three-chess/api/...` 和 `/three-chess/socket.io` 相对路径；原生 Android 使用 `https://47.95.251.153`、`credentials: include` 与 `withCredentials: true`。服务端返回的 `/three-chess/api/avatar/...` 头像地址也会在原生端转换为生产服务器完整网址，游客内置头像仍使用 App 本地资源。账号仍使用服务端 Session Cookie，没有改成 JWT。
+Android 使用 Capacitor 8，默认 WebView 来源为 `https://localhost`。`src/network-config.ts` 统一判断运行环境：网页继续使用 `/three-chess/api/...` 和 `/three-chess/socket.io` 相对路径；原生 Android 使用 `https://chess.zlydev.cn`、`credentials: include` 与 `withCredentials: true`。服务端返回的 `/three-chess/api/avatar/...` 头像地址也会在原生端转换为生产服务器完整网址，游客内置头像仍使用 App 本地资源。账号仍使用服务端 Session Cookie，没有改成 JWT。
 
-服务器只为白名单来源处理跨域：`https://localhost`、`https://47.95.251.153`，开发模式下另允许本机 Vite 地址。Android 来源的登录、注册、改密和新会话 Cookie 使用 `HttpOnly; Secure; SameSite=None; Path=/three-chess`，网页来源继续使用 `SameSite=Lax`。Socket.IO 同时校验 CORS 和握手来源。
+服务器只为白名单来源处理跨域：`https://localhost`、`https://chess.zlydev.cn`、旧入口 `https://47.95.251.153`，开发模式下另允许本机 Vite 地址。Android 来源的登录、注册、改密和新会话 Cookie 使用 `HttpOnly; Secure; SameSite=None; Path=/three-chess`，网页来源继续使用 `SameSite=Lax`。Socket.IO 同时校验 CORS 和握手来源。
 
 重新生成 Android 工程资源并编译调试 APK：
 
@@ -429,6 +429,8 @@ npm run build
 已在 Chromium 浏览器内分别以 1366×900 和 390×844 视口检查源码页面，并通过独立静态服务器验证生成的单文件试玩页。已实际验证 29 枚棋子、桌面与手机布局无横向溢出、选子与落点、回合及头像切换、上一手、棋谱、错误回合、规则弹窗、刷新恢复、悔棋和离线页走子。尚未替代实际 Chrome/Edge 直接打开本地文件、真实触摸设备、音效听感及作者实战规则验收。
 
 ## 当前部署
+
+2026-12-02：三国象棋正式域名启用了 [https://chess.zlydev.cn/](https://chess.zlydev.cn/)。网页和 Android 后端的主地址已切换到该 HTTPS 域名；旧的 `https://47.95.251.153` 来源继续保留在 CORS/Socket.IO 白名单中，便于已有入口过渡。网页 API 与 Socket.IO 仍使用 `/three-chess/` 子路径。
 
 2026-10-28：服务器当前应用发布目录为 `/opt/three-kingdoms-chess/releases/870fc58`，对应源码提交 `870fc5866eed0ae1ea7e0b4130d227d8733e73b9`。已为公网 IP 配置浏览器信任的 HTTPS：[https://47.95.251.153/three-chess/](https://47.95.251.153/three-chess/)。旧 HTTP 游戏路径已临时跳转到 HTTPS；原首页因旧 API 问题仍保留 HTTP。本次只更新 Nginx 与证书，没有重新构建、切换或重启三国象棋应用。证书自动续期、站点兼容性和回退步骤见 [HTTPS 部署与回退](docs/HTTPS部署与回退.md)。
 
