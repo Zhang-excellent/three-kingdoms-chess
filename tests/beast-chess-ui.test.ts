@@ -67,6 +67,25 @@ test('Beast Chess joins one table by seat, starts after both ready, moves in syn
   await readyLower.trigger('click');
   await waitUntil(() => lower.get('.self-seat').classes().includes('ready'), 'lower ready state did not render');
 
+  await lower.get('.beast-rules-button').trigger('click');
+  const rulesDialog = lower.get('.beast-rules-dialog').element as HTMLDialogElement;
+  assert.equal(rulesDialog.open, true);
+  assert.match(lower.get('.beast-rules-head h2').text(), /谁能吃谁/);
+  assert.match(lower.get('.beast-rules-foot span').text(), /1 \/ 4/);
+  assert.equal((lower.findAll('.beast-rules-foot button')[0].element as HTMLButtonElement).disabled, true);
+  await lower.findAll('.beast-rules-foot button')[1].trigger('click');
+  assert.match(lower.get('.beast-rules-head h2').text(), /陷阱有什么用/);
+  assert.match(lower.get('.beast-rules-foot span').text(), /2 \/ 4/);
+  await lower.findAll('.beast-rules-foot button')[0].trigger('click');
+  assert.match(lower.get('.beast-rules-head h2').text(), /谁能吃谁/);
+  await lower.findAll('.beast-rules-foot button')[1].trigger('click');
+  await lower.findAll('.beast-rules-foot button')[1].trigger('click');
+  await lower.findAll('.beast-rules-foot button')[1].trigger('click');
+  assert.match(lower.get('.beast-rules-foot span').text(), /4 \/ 4/);
+  assert.equal(lower.findAll('.beast-rules-foot button')[1].text(), '完成');
+  await lower.findAll('.beast-rules-foot button')[1].trigger('click');
+  assert.equal(rulesDialog.open, false);
+
   localStorage.removeItem(BEAST_CHESS_SESSION_KEY);
   const upper = mount(BeastChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => upper.unmount());
@@ -89,6 +108,10 @@ test('Beast Chess joins one table by seat, starts after both ready, moves in syn
   await readyUpper.trigger('click');
   await waitUntil(() => lower.get('.beast-turn-badge').text().includes('轮到 斗兽下方 行棋'), 'game did not start for lower');
   await waitUntil(() => upper.get('.beast-turn-badge').text().includes('轮到 斗兽下方 行棋'), 'game did not start for upper');
+  await lower.get('.beast-rules-button').trigger('click');
+  assert.equal((lower.get('.beast-rules-dialog').element as HTMLDialogElement).open, true);
+  await lower.get('.beast-rules-close').trigger('click');
+  assert.equal((lower.get('.beast-rules-dialog').element as HTMLDialogElement).open, false);
   assert.equal(lower.findAll('.beast-piece').length, 16);
   assert.equal(upper.findAll('.beast-piece').length, 16);
   assert.deepEqual(lower.findAll('.beast-action-row button').map(button => button.text()), ['提和', '认输', '退出']);

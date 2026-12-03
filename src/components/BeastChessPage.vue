@@ -42,6 +42,53 @@ const props = defineProps<{
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
 const initialGame = newBeastGame();
+const RULE_ASSET_BASE = `${import.meta.env?.BASE_URL ?? './'}images/beast-chess/`;
+
+interface BeastRulePage {
+  title: string;
+  image: string;
+  body: string[];
+  note?: string;
+}
+
+const BEAST_RULE_PAGES: BeastRulePage[] = [
+  {
+    title: '谁能吃谁？',
+    image: 'rules-1.webp',
+    body: [
+      '象 > 狮 > 虎 > 豹 > 狼 > 狗 > 猫 > 鼠。',
+      '通常大吃小，同级也能互吃。棋子通常上下左右走一格。',
+      '特例：双方都在陆地时，鼠能吃象；象不能吃普通状态下的鼠。',
+    ],
+  },
+  {
+    title: '陷阱有什么用？',
+    image: 'rules-2.webp',
+    body: [
+      '棋子进入对方陷阱，战斗力变为 0；任何还有战斗力、能走到该格的敌棋，都能吃掉它。',
+      '进入自家陷阱不会变弱；离开对方陷阱后，恢复原等级。',
+    ],
+    note: '如果吃子的棋子自己也在对方陷阱里，它同样没有战斗力，不能吃子。',
+  },
+  {
+    title: '怎么过河？',
+    image: 'rules-3.webp',
+    body: [
+      '只有老鼠能进河。两只敌对的鼠都在水中时可以互吃；一只在水里、一只在岸上时，隔着水陆边界不能吃子。',
+      '狮和虎可以纵向一次跳过整片河，落在对岸第一格；横向一次跳过一段河面，落在中间陆地或对岸第一格。跳跃路径上只要有鼠，无论敌我，都不能跳。落点有人时，按正常占位和吃子规则判定。',
+    ],
+    note: '狮、虎不能落在河里；河面只有鼠能停留。',
+  },
+  {
+    title: '怎么赢？',
+    image: 'rules-4.webp',
+    body: [
+      '任意己方棋子走进对方兽穴，立即获胜。己方棋子不能进入自己的兽穴。',
+      '吃光对方，或对方无合法走法，也按本站当前规则判胜。',
+    ],
+    note: '同一局面出现三次，或连续 100 个半回合没有吃子，判和；双方也可以提和。',
+  },
+];
 
 interface SavedSession {
   reconnectToken: string;
@@ -66,6 +113,9 @@ const selectedId = ref<string | null>(null);
 const inviteVisible = ref(false), inviteText = ref('');
 const resignDialog = ref<HTMLDialogElement | null>(null), leaveDialog = ref<HTMLDialogElement | null>(null);
 const seatDialog = ref<HTMLDialogElement | null>(null);
+const rulesDialog = ref<HTMLDialogElement | null>(null);
+const rulePage = ref(0);
+const currentRule = computed(() => BEAST_RULE_PAGES[rulePage.value] ?? BEAST_RULE_PAGES[0]!);
 const watching = ref(false);
 const gameAudio = new GameAudio();
 const moveSoundTracker = new BeastMoveSoundTracker();
@@ -479,6 +529,24 @@ function requestLeave() {
   else void leaveRoom();
 }
 
+function openRules() {
+  rulePage.value = 0;
+  if (rulesDialog.value && !rulesDialog.value.open) rulesDialog.value.showModal();
+}
+
+function closeRules() {
+  rulesDialog.value?.close();
+}
+
+function prevRule() {
+  if (rulePage.value > 0) rulePage.value -= 1;
+}
+
+function nextRule() {
+  if (rulePage.value < BEAST_RULE_PAGES.length - 1) rulePage.value += 1;
+  else closeRules();
+}
+
 async function copyInvite() {
   inviteText.value = appRouteUrl(location.href, 'beast');
   try {
@@ -538,7 +606,6 @@ defineExpose({ leaveForNavigation, openSeat });
 
     <header class="beast-heading">
       <div><span>JUNGLE CHESS</span><h1>斗兽棋</h1></div>
-      <p>双方各八兽，下方先行。鼠入河、狮虎跳河，进入敌方兽穴或使对方无子可走即获胜。</p>
     </header>
 
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">
@@ -571,9 +638,12 @@ defineExpose({ leaveForNavigation, openSeat });
               <button type="button" :disabled="busy" @click="requestLeave">退出</button>
             </div>
             <button v-else class="plain-button beast-back-table" type="button" @click="returnToTable">← 返回棋桌</button>
-            <span class="beast-turn-badge">
-              <i :class="game.turn ?? 'done'"></i>{{ boardTitle }}
-            </span>
+            <div class="beast-toolbar-right">
+              <button class="beast-rules-button" type="button" @click="openRules">规则</button>
+              <span class="beast-turn-badge">
+                <i :class="game.turn ?? 'done'"></i>{{ boardTitle }}
+              </span>
+            </div>
           </div>
 
           <div class="beast-online-board">
@@ -640,7 +710,6 @@ defineExpose({ leaveForNavigation, openSeat });
             </li>
           </ol>
           <div v-else class="empty-history"><span aria-hidden="true">兽</span><p>{{ roomState?.phase === 'lobby' ? '开局后显示正式棋谱。' : '暂无行棋记录。' }}</p></div>
-          <details class="beast-live-rules"><summary>玩法说明</summary><p>双方各八兽，下方先行。只有鼠能入河，狮虎可跳河；陷阱会降低敌方战力，进入敌方兽穴或使对方无子可走即获胜。</p></details>
         </aside>
       </section>
     </template>
@@ -660,6 +729,32 @@ defineExpose({ leaveForNavigation, openSeat });
     <dialog ref="leaveDialog" class="reset-dialog">
       <h2>退出斗兽棋？</h2><p>对局进行中离开会按认输结算，席位立即释放。</p>
       <div class="dialog-actions"><button class="tool-button" type="button" @click="leaveDialog?.close()">继续对局</button><button class="primary-button" type="button" @click="leaveRoom">确认退出</button></div>
+    </dialog>
+
+    <dialog ref="rulesDialog" class="beast-rules-dialog" aria-labelledby="beast-rules-title">
+      <section class="beast-rules-panel">
+        <header class="beast-rules-head">
+          <div>
+            <span>JUNGLE CHESS · 规则</span>
+            <h2 id="beast-rules-title">{{ currentRule.title }}</h2>
+          </div>
+          <button class="beast-rules-close" type="button" aria-label="关闭规则" @click="closeRules">×</button>
+        </header>
+        <div class="beast-rules-body">
+          <figure class="beast-rules-figure">
+            <img :src="`${RULE_ASSET_BASE}${currentRule.image}`" :alt="currentRule.title" decoding="async" />
+          </figure>
+          <div class="beast-rules-copy">
+            <p v-for="(line, index) in currentRule.body" :key="index">{{ line }}</p>
+            <p v-if="currentRule.note" class="beast-rules-note">{{ currentRule.note }}</p>
+          </div>
+        </div>
+        <footer class="beast-rules-foot">
+          <button type="button" :disabled="rulePage === 0" @click="prevRule">上一页</button>
+          <span>{{ rulePage + 1 }} / {{ BEAST_RULE_PAGES.length }}</span>
+          <button type="button" @click="nextRule">{{ rulePage === BEAST_RULE_PAGES.length - 1 ? '完成' : '下一页' }}</button>
+        </footer>
+      </section>
     </dialog>
   </main>
 </template>
@@ -684,6 +779,9 @@ defineExpose({ leaveForNavigation, openSeat });
 .beast-back-table{padding:5px 0!important;font-size:12px!important}
 .beast-turn-badge{display:inline-flex;align-items:center;gap:7px;min-width:0;padding:6px 10px;border:1px solid #d7c6ab;border-radius:999px;background:#fffdf8;color:#745f43;font-size:10px;white-space:nowrap}
 .beast-turn-badge i{width:7px;height:7px;border-radius:50%;background:#a64b3c}.beast-turn-badge i.upper{background:#63452f}.beast-turn-badge i.done{background:#a18b70}
+.beast-toolbar-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.beast-rules-button{min-height:34px;padding:6px 12px;border:1px solid #c8b390;border-radius:7px;background:#fffaf0;color:#715b3c;font-size:11px;font-weight:600}
+.beast-rules-button:hover{border-color:#a67b45;background:#f6ecdc}
 .beast-online-board{position:relative;width:min(560px,100%)}
 .beast-waiting-card{position:absolute;left:50%;top:50%;z-index:12;display:grid;justify-items:center;gap:7px;width:min(310px,calc(100% - 42px));padding:18px 20px;border:1px solid #c8b390;border-radius:14px;background:#fffaf0ed;box-shadow:0 22px 55px #36231542;transform:translate(-50%,-50%);text-align:center;backdrop-filter:blur(4px)}
 .beast-waiting-card>span{color:#a27b43;font-size:9px;font-weight:700;letter-spacing:.14em}.beast-waiting-card h2{margin:0;font:700 20px/1.25 "Songti SC","SimSun",serif;color:#483b2e}.beast-waiting-card p{margin:0;color:#7d6c57;font-size:10px}.beast-waiting-card>div{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;margin-top:4px}.beast-waiting-card button{min-height:40px}
@@ -694,10 +792,30 @@ defineExpose({ leaveForNavigation, openSeat });
 .beast-seat-copy{display:grid;gap:2px;min-width:0;flex:1}.beast-seat-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.25 "Songti SC","SimSun",serif}.beast-seat-copy small{color:#8c7d6a;font-size:9px}.beast-table-seat>em{padding:3px 8px;border-radius:999px;background:#eee6da;color:#786a58;font-size:9px;font-style:normal;white-space:nowrap}
 .beast-bottom-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(560px,100%);min-height:36px;color:#8a7964;font-size:9px}.beast-bottom-actions .primary-button{min-height:36px;padding:6px 16px;font-size:11px}
 .beast-invite-text{width:min(560px,100%);padding:9px 11px;border:1px solid #d8cab5;border-radius:8px;background:#fffefb;color:#625444;font:500 10px/1.55 ui-monospace,Consolas,monospace;resize:none}
-.beast-history{padding:14px;border:1px solid #ddd0bd;border-radius:12px;background:#fffdf8}.beast-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;color:#645647;font-size:12px}.beast-history-heading span{color:#94846f;font-size:10px}.beast-history .last-move-card{padding:13px}.beast-history .move-list{margin-top:12px;max-height:360px;overflow:auto}.beast-history .empty-history{display:block;padding:22px 8px;text-align:center;border:0}.beast-live-rules{margin-top:14px;padding-top:12px;border-top:1px solid #e4d9ca;color:#7e705f;font-size:10px;line-height:1.7}.beast-live-rules summary{cursor:pointer;font-weight:600;color:#715b3c}.beast-live-rules p{margin:7px 0 0}
+.beast-history{padding:14px;border:1px solid #ddd0bd;border-radius:12px;background:#fffdf8}.beast-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;color:#645647;font-size:12px}.beast-history-heading span{color:#94846f;font-size:10px}.beast-history .last-move-card{padding:13px}.beast-history .move-list{margin-top:12px;max-height:360px;overflow:auto}.beast-history .empty-history{display:block;padding:22px 8px;text-align:center;border:0}
 .beast-page .result-banner{margin-top:0;width:min(560px,100%)}
 .beast-seat-dialog{width:min(380px,calc(100vw - 32px));padding:24px;border:1px solid #d6c5aa;border-radius:14px;background:#fffaf0;color:#493d31;box-shadow:0 24px 70px #3d2d1a33}.beast-seat-dialog::backdrop,.beast-page .reset-dialog::backdrop{background:#372c204f;backdrop-filter:blur(2px)}.beast-seat-dialog form{display:grid;gap:15px}.beast-seat-dialog h2{font:700 22px/1.25 "Songti SC","SimSun",serif}.beast-seat-dialog label{display:grid;gap:7px;color:#615344;font-size:14px;font-weight:600}.beast-seat-dialog input{height:46px;border:1px solid #d8cab5;border-radius:9px;background:#fffefb;padding:0 13px;color:#3f352b;font:500 16px/1 inherit;outline:none}.beast-seat-dialog input:focus{border-color:#a78147;box-shadow:0 0 0 3px #a7814718}.beast-seat-dialog .connection-note{margin:0!important}.beast-seat-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.beast-seat-dialog .dialog-actions button{min-height:44px}
 .beast-page button:focus-visible{outline:2px solid #8c6d37;outline-offset:3px}
+.beast-rules-dialog{width:min(920px,calc(100vw - 28px));max-width:min(920px,calc(100vw - 28px));max-height:min(88vh,820px);padding:0;border:1px solid #d6c5aa;border-radius:16px;background:#fffaf0;color:#493d31;box-shadow:0 30px 90px #2d201345;overflow:hidden}
+.beast-rules-dialog::backdrop{background:#2d22174f;backdrop-filter:blur(3px)}
+.beast-rules-panel{display:flex;flex-direction:column;max-height:min(88vh,820px)}
+.beast-rules-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 22px 14px;border-bottom:1px solid #e4d9ca;flex:none}
+.beast-rules-head span{display:block;color:#a1713f;font-size:9px;font-weight:700;letter-spacing:.16em}
+.beast-rules-head h2{margin:4px 0 0;font:700 27px/1.2 "Songti SC","SimSun",serif;letter-spacing:2px;color:#403328}
+.beast-rules-close{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid #d6c5aa;border-radius:9px;background:#fffdf8;color:#6d5a43;font:400 24px/1 "Songti SC",serif}
+.beast-rules-close:hover{background:#f4e9d8;border-color:#b99a68}
+.beast-rules-body{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:20px;min-height:0;padding:18px 22px;overflow-y:auto;overscroll-behavior:contain}
+.beast-rules-figure{display:grid;place-items:center;align-self:start;margin:0;overflow:hidden;border:1px solid #e0cfb5;border-radius:11px;background:#f6ead6}
+.beast-rules-figure img{display:block;width:100%;height:auto;max-height:min(46vh,420px);object-fit:contain}
+.beast-rules-copy{display:grid;align-content:start;gap:11px;color:#4f4235;font-size:16px;line-height:1.9}
+.beast-rules-copy p{margin:0}
+.beast-rules-note{padding:9px 11px;border-left:3px solid #a64b3c;border-radius:0 6px 6px 0;background:#f6ecdc;color:#765433;font-size:13px;line-height:1.8}
+.beast-rules-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:12px 22px;border-top:1px solid #e4d9ca;background:#fffaf0}
+.beast-rules-foot button{min-width:92px;min-height:44px;padding:9px 16px;border:1px solid #c8b390;border-radius:8px;background:#fffdf8;color:#654f36;font-size:13px;font-weight:600}
+.beast-rules-foot button:last-child{border-color:#a64b3c;background:#a64b3c;color:#fff6e6}
+.beast-rules-foot button:last-child:hover:not(:disabled){background:#963e31}
+.beast-rules-foot span{color:#7b6a55;font-size:12px;font-weight:600;letter-spacing:.08em}
 @media(max-width:900px){.beast-game-layout{grid-template-columns:minmax(0,1fr)}.beast-history{width:min(680px,100%);margin:0 auto}.beast-history .move-list{max-height:240px}}
 @media(max-width:640px){.beast-page{padding:11px 0 30px}.beast-page-nav{margin-bottom:10px;padding-bottom:8px}.beast-heading{margin-bottom:10px}.beast-heading h1{font-size:31px;letter-spacing:3px}.beast-heading p{display:none}.beast-game-toolbar{min-height:36px;gap:5px}.beast-action-row{display:grid;grid-template-columns:repeat(3,auto);gap:5px}.beast-action-row button{min-height:34px;padding:5px 8px;font-size:10px}.beast-turn-badge{max-width:48vw;overflow:hidden;text-overflow:ellipsis;font-size:9px}.beast-table-seat{min-height:54px;padding:7px 9px;gap:8px}.beast-seat-avatar{width:36px;height:36px;font-size:18px}.beast-seat-copy strong{font-size:15px}.beast-seat-copy small{font-size:8px}.beast-table-seat>em{font-size:8px}.beast-table-seat.upper{margin-bottom:8px}.beast-waiting-card{padding:15px;width:min(300px,calc(100% - 30px))}.beast-waiting-card h2{font-size:18px}.beast-waiting-card>div{grid-template-columns:1fr}.beast-draw-bar{align-items:flex-start;flex-direction:column}.beast-draw-bar>div{width:100%;display:grid;grid-template-columns:1fr 1fr}.beast-draw-bar button{width:100%}.beast-bottom-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}.beast-bottom-actions .primary-button{grid-column:1 / -1;width:100%}.beast-history{padding:11px}.beast-seat-dialog{padding:20px}}
+@media(max-width:720px){.beast-game-toolbar{flex-wrap:wrap}.beast-rules-dialog{width:calc(100vw - 12px);max-height:92vh;border-radius:12px}.beast-rules-panel{max-height:92vh}.beast-rules-head{padding:14px 16px 12px}.beast-rules-head h2{font-size:23px}.beast-rules-body{grid-template-columns:1fr;gap:13px;padding:13px 16px}.beast-rules-figure img{max-height:36vh}.beast-rules-copy{font-size:15px;line-height:1.85}.beast-rules-foot{padding:10px 14px;gap:8px}.beast-rules-foot button{min-height:46px;min-width:0;flex:1;padding:8px 10px}.beast-rules-foot span{flex:none;min-width:48px;text-align:center;font-size:11px}.beast-toolbar-right{gap:5px}.beast-rules-button{min-height:32px;padding:5px 9px;font-size:10px}}
 </style>

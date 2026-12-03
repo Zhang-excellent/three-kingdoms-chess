@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const screenshotDir = join(root, 'docs', '验收截图');
-const origin = process.env.THREE_CHESS_BEAST_ACCEPTANCE_ORIGIN ?? 'http://127.0.0.1:5173';
+const origin = process.env.THREE_CHESS_BEAST_ACCEPTANCE_ORIGIN ?? 'http://localhost:5173';
 const appUrl = `${origin}/?mode=beast-chess`;
 const chromeCandidates = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -257,6 +257,27 @@ try {
   await clickButton(devtools, lower, '准备');
   await waitFor(devtools, lower, `document.querySelector('.self-seat')?.classList.contains('ready')`, '下方准备');
 
+  await clickSelector(devtools, lower, '.beast-rules-button', '等待时打开规则');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open === true`, '等待时规则面板');
+  if (await evaluate(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.trim() !== '1 / 4'
+    || !document.querySelector('.beast-rules-foot button:first-child')?.disabled`))
+    throw new Error('规则面板没有从第 1 页开始或第一页上一页未禁用。');
+  const rulesFirstShot = await screenshot(devtools, lower, '斗兽棋-规则-第1页.png');
+  await clickSelector(devtools, lower, '.beast-rules-foot button:last-child', '规则下一页');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.includes('2 / 4')`, '规则第 2 页');
+  await clickSelector(devtools, lower, '.beast-rules-foot button:first-child', '规则上一页');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.includes('1 / 4')`, '规则返回第 1 页');
+  for (let index = 0; index < 3; index += 1) {
+    await clickSelector(devtools, lower, '.beast-rules-foot button:last-child', '规则下一页');
+    await delay(60);
+  }
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.includes('4 / 4')`, '规则第 4 页');
+  const rulesLastShot = await screenshot(devtools, lower, '斗兽棋-规则-第4页.png');
+  if (await evaluate(devtools, lower, `document.querySelector('.beast-rules-foot button:last-child')?.textContent.trim() !== '完成'`))
+    throw new Error('规则最后一页的按钮不是“完成”。');
+  await clickSelector(devtools, lower, '.beast-rules-foot button:last-child', '规则完成');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open !== true`, '规则完成关闭');
+
   const upper = await createPage(devtools, { width: 1366, height: 768 });
   await waitFor(devtools, upper, `document.querySelector('.beast-page[data-connection="online"]') !== null`, '上方连接');
   await evaluate(devtools, upper, `(() => {
@@ -277,6 +298,11 @@ try {
   await clickButton(devtools, upper, '准备');
   await waitFor(devtools, lower, `document.querySelector('.beast-turn-badge')?.textContent.includes('轮到 斗兽下方 行棋')`, '双方开局');
   await waitFor(devtools, upper, `document.querySelector('.beast-turn-badge')?.textContent.includes('轮到 斗兽下方 行棋')`, '上方同步开局');
+
+  await clickSelector(devtools, lower, '.beast-rules-button', '对局中打开规则');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open === true`, '对局中规则面板');
+  await clickSelector(devtools, lower, '.beast-rules-close', '对局中关闭规则');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open !== true`, '对局中规则关闭');
 
   const desktop = await evaluate(devtools, lower, `(() => {
     const board = document.querySelector('.beast-online-board').getBoundingClientRect();
@@ -377,6 +403,42 @@ try {
     throw new Error(`手机上下玩家信息过窄：${JSON.stringify(mobile)}`);
   const mobileShot = await screenshot(devtools, lower, '斗兽棋-手机-联机对局.png');
 
+  await clickSelector(devtools, lower, '.beast-rules-button', '手机打开规则');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open === true`, '手机规则面板');
+  const mobileRules = await evaluate(devtools, lower, `(() => {
+    const dialog = document.querySelector('.beast-rules-dialog');
+    const box = dialog.getBoundingClientRect();
+    const body = dialog.querySelector('.beast-rules-body');
+    const close = dialog.querySelector('.beast-rules-close').getBoundingClientRect();
+    const buttons = [...dialog.querySelectorAll('.beast-rules-foot button')].map(button => button.getBoundingClientRect());
+    return {
+      innerWidth, innerHeight,
+      left: Math.round(box.left), right: Math.round(box.right),
+      top: Math.round(box.top), bottom: Math.round(box.bottom),
+      page: dialog.querySelector('.beast-rules-foot span')?.textContent.trim(),
+      bodyOverflowY: getComputedStyle(body).overflowY,
+      close: { width: Math.round(close.width), height: Math.round(close.height) },
+      buttons: buttons.map(button => ({ width: Math.round(button.width), height: Math.round(button.height) })),
+    };
+  })()`);
+  if (mobileRules.left < 0 || mobileRules.right > mobileRules.innerWidth + 1
+    || mobileRules.top < 0 || mobileRules.bottom > mobileRules.innerHeight + 1)
+    throw new Error(`手机规则面板超出视口：${JSON.stringify(mobileRules)}`);
+  if (mobileRules.page !== '1 / 4' || mobileRules.bodyOverflowY !== 'auto')
+    throw new Error(`手机规则面板初始状态不正确：${JSON.stringify(mobileRules)}`);
+  if (mobileRules.close.width < 36 || mobileRules.close.height < 36
+    || mobileRules.buttons.some(button => button.height < 44))
+    throw new Error(`手机规则面板按钮过小：${JSON.stringify(mobileRules)}`);
+  for (let page = 2; page <= 4; page += 1) {
+    await clickSelector(devtools, lower, '.beast-rules-foot button:last-child', '手机规则下一页');
+    await waitFor(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.includes('${page} / 4')`, `手机规则第 ${page} 页`);
+  }
+  const mobileRulesShot = await screenshot(devtools, lower, '斗兽棋-手机-规则-第4页.png');
+  await clickSelector(devtools, lower, '.beast-rules-foot button:first-child', '手机规则上一页');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-foot span')?.textContent.includes('3 / 4')`, '手机规则返回第 3 页');
+  await clickSelector(devtools, lower, '.beast-rules-close', '手机规则关闭');
+  await waitFor(devtools, lower, `document.querySelector('.beast-rules-dialog')?.open !== true`, '手机规则关闭');
+
   await clickButton(devtools, upper, '认输', '.beast-action-row');
   await waitFor(devtools, upper, `document.querySelector('.reset-dialog[open]') !== null`, '认输确认');
   await clickButton(devtools, upper, '确认认输', 'dialog[open]');
@@ -391,7 +453,8 @@ try {
     desktop,
     mobile,
     rematch,
-    screenshots: { emptyTable, playingShot, upperPerspectiveShot, finishedShot, mobileShot },
+    mobileRules,
+    screenshots: { emptyTable, rulesFirstShot, rulesLastShot, playingShot, upperPerspectiveShot, finishedShot, mobileShot, mobileRulesShot },
   }, null, 2));
 } finally {
   devtools.close();

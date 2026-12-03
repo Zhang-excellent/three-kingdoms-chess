@@ -166,7 +166,7 @@ test('malformed and unknown records fail without inventing replay data', () => {
   assert.equal(coordinateResult.ok, false);
   if (!coordinateResult.ok) assert.match(coordinateResult.error, /第 1 步坐标超出棋盘范围/);
 
-  const missingMove = fixture.replace('60. 曹操 · 车 (4, 8) → (4, 3)；吃掉蜀方车\n', '');
+  const missingMove = fixture.replace(/60\. 曹操 · 车 \(4, 8\) → \(4, 3\)；吃掉蜀方车\r?\n/, '');
   const missingResult = parseGameRecord(missingMove);
   assert.equal(missingResult.ok, false);
   if (!missingResult.ok) assert.match(missingResult.error, /声明总步数为 60，实际找到 59 行/);
