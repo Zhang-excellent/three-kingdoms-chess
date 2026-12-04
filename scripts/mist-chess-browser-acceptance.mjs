@@ -236,23 +236,13 @@ async function main() {
 
     await clickSelector(devtools, red, '.mist-rules-button', '等待时打开规则');
     await waitFor(devtools, red, `document.querySelector('.mist-rules-dialog')?.open === true`, '等待时规则面板');
-    if (await evaluate(devtools, red, `document.querySelector('.mist-rules-foot span')?.textContent.trim() !== '1 / 4'
-      || !document.querySelector('.mist-rules-foot button:first-child')?.disabled`))
-      throw new Error('迷雾规则没有从第 1 页开始或上一页未禁用。');
-    const rulesFirstScreenshot = await capture(devtools, red, '迷雾象棋-规则-第1页.png');
-    await clickSelector(devtools, red, '.mist-rules-foot button:last-child', '规则下一页');
-    await waitFor(devtools, red, `document.querySelector('.mist-rules-head h2')?.textContent.includes('视野怎么算')`, '规则第 2 页');
-    await clickSelector(devtools, red, '.mist-rules-foot button:first-child', '规则上一页');
-    await waitFor(devtools, red, `document.querySelector('.mist-rules-foot span')?.textContent.includes('1 / 4')`, '规则返回第 1 页');
-    for (let page = 2; page <= 4; page += 1) {
-      await clickSelector(devtools, red, '.mist-rules-foot button:last-child', '规则下一页');
-      await waitFor(devtools, red, `document.querySelector('.mist-rules-foot span')?.textContent.includes('${page} / 4')`, `规则第 ${page} 页`);
-    }
-    const rulesLastScreenshot = await capture(devtools, red, '迷雾象棋-规则-第4页.png');
-    if (await evaluate(devtools, red, `document.querySelector('.mist-rules-foot button:last-child')?.textContent.trim() !== '完成'`))
-      throw new Error('迷雾规则最后一页按钮不是完成。');
-    await clickSelector(devtools, red, '.mist-rules-foot button:last-child', '规则完成');
-    await waitFor(devtools, red, `document.querySelector('.mist-rules-dialog')?.open !== true`, '规则完成关闭');
+    if (await evaluate(devtools, red, `document.querySelector('.mist-rules-head h2')?.textContent.trim() !== '迷雾象棋怎么下？'
+      || !document.querySelector('.mist-rules-copy')?.textContent.includes('增加迷雾')
+      || !document.querySelector('.mist-rules-figure img')?.getAttribute('src')?.includes('rules.webp')`))
+      throw new Error('迷雾规则文字或图片不正确。');
+    const rulesScreenshot = await capture(devtools, red, '迷雾象棋-规则.png');
+    await clickSelector(devtools, red, '.mist-rules-close', '关闭规则');
+    await waitFor(devtools, red, `document.querySelector('.mist-rules-dialog')?.open !== true`, '规则关闭');
 
     const black = await createPage(devtools, { width: 1440, height: 1000 });
     await waitFor(devtools, black, `document.querySelector('.mist-page[data-connection="online"]') !== null`, '黑方连接');
@@ -313,7 +303,6 @@ async function main() {
         innerWidth, innerHeight,
         left: Math.round(box.left), right: Math.round(box.right),
         top: Math.round(box.top), bottom: Math.round(box.bottom),
-        page: dialog.querySelector('.mist-rules-foot span')?.textContent.trim(),
         bodyOverflowY: getComputedStyle(body).overflowY,
         close: { width: Math.round(close.width), height: Math.round(close.height) },
         buttons: buttons.map(button => ({ width: Math.round(button.width), height: Math.round(button.height) })),
@@ -322,18 +311,12 @@ async function main() {
     if (mobileRules.left < 0 || mobileRules.right > mobileRules.innerWidth + 1
       || mobileRules.top < 0 || mobileRules.bottom > mobileRules.innerHeight + 1)
       throw new Error(`手机迷雾规则面板超出视口：${JSON.stringify(mobileRules)}`);
-    if (mobileRules.page !== '1 / 4' || mobileRules.bodyOverflowY !== 'auto')
-      throw new Error(`手机迷雾规则面板初始状态不正确：${JSON.stringify(mobileRules)}`);
+    if (mobileRules.bodyOverflowY !== 'auto')
+      throw new Error(`手机迷雾规则面板内容区不能滚动：${JSON.stringify(mobileRules)}`);
     if (mobileRules.close.width < 36 || mobileRules.close.height < 36
       || mobileRules.buttons.some(button => button.height < 44))
       throw new Error(`手机迷雾规则面板按钮过小：${JSON.stringify(mobileRules)}`);
-    for (let page = 2; page <= 4; page += 1) {
-      await clickSelector(devtools, red, '.mist-rules-foot button:last-child', '手机规则下一页');
-      await waitFor(devtools, red, `document.querySelector('.mist-rules-foot span')?.textContent.includes('${page} / 4')`, `手机规则第 ${page} 页`);
-    }
-    const mobileRulesScreenshot = await capture(devtools, red, '迷雾象棋-手机-规则-第4页.png');
-    await clickSelector(devtools, red, '.mist-rules-foot button:first-child', '手机规则上一页');
-    await waitFor(devtools, red, `document.querySelector('.mist-rules-foot span')?.textContent.includes('3 / 4')`, '手机规则返回第 3 页');
+    const mobileRulesScreenshot = await capture(devtools, red, '迷雾象棋-手机-规则.png');
     await clickSelector(devtools, red, '.mist-rules-close', '手机规则关闭');
     await waitFor(devtools, red, `document.querySelector('.mist-rules-dialog')?.open !== true`, '手机规则关闭');
     const mobileScreenshot = await capture(devtools, red, '迷雾象棋-手机-对局棋盘.png');
@@ -394,8 +377,7 @@ async function main() {
       mobileRules,
       screenshots: {
         emptyScreenshot,
-        rulesFirstScreenshot,
-        rulesLastScreenshot,
+        rulesScreenshot,
         desktopScreenshot,
         spectatorScreenshot,
         reconnectScreenshot,

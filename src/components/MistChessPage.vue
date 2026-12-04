@@ -35,52 +35,8 @@ const props = defineProps<{
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
 const RULE_ASSET_BASE = `${import.meta.env?.BASE_URL ?? './'}images/mist-chess/`;
-
-interface MistRulePage {
-  title: string;
-  image: string;
-  body: string[];
-  note?: string;
-}
-
-const MIST_RULE_PAGES: MistRulePage[] = [
-  {
-    title: '迷雾里能看见什么？',
-    image: 'rules-1.svg',
-    body: [
-      '你只能看见己方棋子，以及它们能走、能吃的落点；其余格子被迷雾覆盖。',
-      '对手的棋子和走法藏在雾里；只有进入你的视野时，才会显形。',
-    ],
-    note: '终局前看不到完整棋盘；终局后自动揭晓。',
-  },
-  {
-    title: '视野怎么算？',
-    image: 'rules-2.svg',
-    body: [
-      '每个己方棋子的合法落点组成视野：车走直线、炮隔子打、马走日、相走田、仕走斜、帅走宫、兵向前（过河后可横走）。',
-      '只亮落点，不亮路径、马腿、象眼和炮架；被挡住的格子不会亮。',
-    ],
-    note: '所以雾的形状会随着你的棋子移动而变化。',
-  },
-  {
-    title: '迷雾里怎么下？',
-    image: 'rules-3.svg',
-    body: [
-      '红方全局第一手不能动炮；第一步走完后，炮恢复正常。',
-      '允许送将、将帅照面；这里没有“不能送将”的限制。',
-      '对手的走法在雾中隐藏，你只能看到轮次、自己的走法和被吃掉的子；通过雾的变化推测对方位置。',
-    ],
-  },
-  {
-    title: '怎么赢？',
-    image: 'rules-4.svg',
-    body: [
-      '沿用中国象棋走法；吃掉对方将帅，立即获胜。',
-      '对方无合法走法也判负；双方可以提和，认输即负。',
-    ],
-    note: '终局后公开完整棋盘和棋谱。',
-  },
-];
+const MIST_RULES_IMAGE = 'rules.webp';
+const MIST_RULES_TEXT = '迷雾象棋就是在中国象棋的规则基础上，增加迷雾，玩家只能看到自己的子以及自己子的射程范围内的空间，玩家通过观察迷雾变化进行推测，最终擒贼擒王。';
 
 interface SavedSession {
   reconnectToken: string;
@@ -123,8 +79,6 @@ const inviteVisible = ref(false), inviteText = ref('');
 const resignDialog = ref<HTMLDialogElement | null>(null), leaveDialog = ref<HTMLDialogElement | null>(null);
 const seatDialog = ref<HTMLDialogElement | null>(null);
 const rulesDialog = ref<HTMLDialogElement | null>(null);
-const rulePage = ref(0);
-const currentRule = computed(() => MIST_RULE_PAGES[rulePage.value] ?? MIST_RULE_PAGES[0]!);
 const menuOpen = ref(false);
 const watching = ref(false);
 const gameAudio = new GameAudio();
@@ -503,21 +457,11 @@ function requestLeave() {
 }
 
 function openRules() {
-  rulePage.value = 0;
   if (rulesDialog.value && !rulesDialog.value.open) rulesDialog.value.showModal();
 }
 
 function closeRules() {
   rulesDialog.value?.close();
-}
-
-function prevRule() {
-  if (rulePage.value > 0) rulePage.value -= 1;
-}
-
-function nextRule() {
-  if (rulePage.value < MIST_RULE_PAGES.length - 1) rulePage.value += 1;
-  else closeRules();
 }
 
 async function copyInvite() {
@@ -755,23 +699,20 @@ defineExpose({ leaveForNavigation, openSeat });
         <header class="mist-rules-head">
           <div>
             <span>FOG CHINESE CHESS · 规则</span>
-            <h2 id="mist-rules-title">{{ currentRule.title }}</h2>
+            <h2 id="mist-rules-title">迷雾象棋怎么下？</h2>
           </div>
           <button class="mist-rules-close" type="button" aria-label="关闭规则" @click="closeRules">×</button>
         </header>
         <div class="mist-rules-body">
           <figure class="mist-rules-figure">
-            <img :src="`${RULE_ASSET_BASE}${currentRule.image}`" :alt="currentRule.title" decoding="async" />
+            <img :src="`${RULE_ASSET_BASE}${MIST_RULES_IMAGE}`" alt="迷雾象棋棋盘：己方棋子可见，其余被迷雾覆盖" decoding="async" />
           </figure>
           <div class="mist-rules-copy">
-            <p v-for="(line, index) in currentRule.body" :key="index">{{ line }}</p>
-            <p v-if="currentRule.note" class="mist-rules-note">{{ currentRule.note }}</p>
+            <p>{{ MIST_RULES_TEXT }}</p>
           </div>
         </div>
         <footer class="mist-rules-foot">
-          <button type="button" :disabled="rulePage === 0" @click="prevRule">上一页</button>
-          <span>{{ rulePage + 1 }} / {{ MIST_RULE_PAGES.length }}</span>
-          <button type="button" @click="nextRule">{{ rulePage === MIST_RULE_PAGES.length - 1 ? '完成' : '下一页' }}</button>
+          <button type="button" @click="closeRules">知道了</button>
         </footer>
       </section>
     </dialog>
@@ -788,14 +729,14 @@ defineExpose({ leaveForNavigation, openSeat });
 .mist-rules-head h2{margin:4px 0 0;font:700 27px/1.2 "Songti SC","SimSun",serif;letter-spacing:2px;color:#403328}
 .mist-rules-close{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid #d6c5aa;border-radius:9px;background:#fffdf8;color:#6d5a43;font:400 24px/1 "Songti SC",serif}
 .mist-rules-close:hover{background:#f4e9d8;border-color:#b99a68}
-.mist-rules-body{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:20px;min-height:0;padding:18px 22px;overflow-y:auto;overscroll-behavior:contain}
+.mist-rules-body{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:20px;min-height:0;padding:18px 22px;overflow-y:auto;overscroll-behavior:contain}
 .mist-rules-figure{display:grid;place-items:center;align-self:start;margin:0;overflow:hidden;border:1px solid #e0cfb5;border-radius:11px;background:#f6ead6}
-.mist-rules-figure img{display:block;width:100%;height:auto;max-height:min(46vh,420px);object-fit:contain}
-.mist-rules-copy{display:grid;align-content:start;gap:11px;color:#4f4235;font-size:16px;line-height:1.9}
+.mist-rules-figure img{display:block;width:100%;height:auto;max-height:min(56vh,520px);object-fit:contain}
+.mist-rules-copy{display:grid;align-content:center;gap:11px;color:#4f4235;font-size:17px;line-height:2}
 .mist-rules-copy p{margin:0}
 .mist-rules-note{padding:9px 11px;border-left:3px solid #a64b3c;border-radius:0 6px 6px 0;background:#f6ecdc;color:#765433;font-size:13px;line-height:1.8}
-.mist-rules-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:12px 22px;border-top:1px solid #e4d9ca;background:#fffaf0}
-.mist-rules-foot button{min-width:92px;min-height:44px;padding:9px 16px;border:1px solid #c8b390;border-radius:8px;background:#fffdf8;color:#654f36;font-size:13px;font-weight:600}
+.mist-rules-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:none;padding:12px 22px;border-top:1px solid #e4d9ca;background:#fffaf0}
+.mist-rules-foot button{min-width:120px;min-height:44px;padding:9px 16px;border:1px solid #c8b390;border-radius:8px;background:#fffdf8;color:#654f36;font-size:13px;font-weight:600}
 .mist-rules-foot button:last-child{border-color:#a64b3c;background:#a64b3c;color:#fff6e6}
 .mist-rules-foot button:last-child:hover:not(:disabled){background:#963e31}
 .mist-rules-foot span{color:#7b6a55;font-size:12px;font-weight:600;letter-spacing:.08em}

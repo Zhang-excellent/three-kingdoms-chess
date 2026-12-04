@@ -69,19 +69,10 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   await red.get('.mist-rules-button').trigger('click');
   const rulesDialog = red.get('.mist-rules-dialog').element as HTMLDialogElement;
   assert.equal(rulesDialog.open, true);
-  assert.match(red.get('.mist-rules-head h2').text(), /迷雾里能看见什么/);
-  assert.match(red.get('.mist-rules-foot span').text(), /1 \/ 4/);
-  assert.equal((red.findAll('.mist-rules-foot button')[0].element as HTMLButtonElement).disabled, true);
-  await red.findAll('.mist-rules-foot button')[1].trigger('click');
-  assert.match(red.get('.mist-rules-head h2').text(), /视野怎么算/);
-  await red.findAll('.mist-rules-foot button')[0].trigger('click');
-  assert.match(red.get('.mist-rules-foot span').text(), /1 \/ 4/);
-  for (let page = 2; page <= 4; page += 1) {
-    await red.findAll('.mist-rules-foot button')[1].trigger('click');
-    assert.match(red.get('.mist-rules-foot span').text(), new RegExp(`${page} / 4`));
-  }
-  assert.equal(red.findAll('.mist-rules-foot button')[1].text(), '完成');
-  await red.findAll('.mist-rules-foot button')[1].trigger('click');
+  assert.match(red.get('.mist-rules-head h2').text(), /迷雾象棋怎么下/);
+  assert.match(red.get('.mist-rules-copy').text(), /增加迷雾/);
+  assert.match(red.get('.mist-rules-figure img').attributes('src') ?? '', /rules\.webp/);
+  await red.get('.mist-rules-close').trigger('click');
   assert.equal(rulesDialog.open, false);
 
   localStorage.removeItem(MIST_CHESS_SESSION_KEY);
