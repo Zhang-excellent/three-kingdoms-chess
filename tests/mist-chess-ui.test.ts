@@ -66,6 +66,24 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   await redReady.trigger('click');
   await waitUntil(() => red.get('.self-seat').classes().includes('ready'), 'red ready state did not render');
 
+  await red.get('.mist-rules-button').trigger('click');
+  const rulesDialog = red.get('.mist-rules-dialog').element as HTMLDialogElement;
+  assert.equal(rulesDialog.open, true);
+  assert.match(red.get('.mist-rules-head h2').text(), /迷雾里能看见什么/);
+  assert.match(red.get('.mist-rules-foot span').text(), /1 \/ 4/);
+  assert.equal((red.findAll('.mist-rules-foot button')[0].element as HTMLButtonElement).disabled, true);
+  await red.findAll('.mist-rules-foot button')[1].trigger('click');
+  assert.match(red.get('.mist-rules-head h2').text(), /视野怎么算/);
+  await red.findAll('.mist-rules-foot button')[0].trigger('click');
+  assert.match(red.get('.mist-rules-foot span').text(), /1 \/ 4/);
+  for (let page = 2; page <= 4; page += 1) {
+    await red.findAll('.mist-rules-foot button')[1].trigger('click');
+    assert.match(red.get('.mist-rules-foot span').text(), new RegExp(`${page} / 4`));
+  }
+  assert.equal(red.findAll('.mist-rules-foot button')[1].text(), '完成');
+  await red.findAll('.mist-rules-foot button')[1].trigger('click');
+  assert.equal(rulesDialog.open, false);
+
   localStorage.removeItem(MIST_CHESS_SESSION_KEY);
   const black = mount(MistChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => black.unmount());
@@ -79,6 +97,10 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   await blackReady.trigger('click');
   await waitUntil(() => red.get('.mist-board-heading').text().includes('轮到 迷雾红游客 行棋'), 'game did not start for red');
   await waitUntil(() => black.get('.mist-board-heading').text().includes('轮到 迷雾红游客 行棋'), 'game did not start for black');
+  await red.get('.mist-rules-button').trigger('click');
+  assert.equal((red.get('.mist-rules-dialog').element as HTMLDialogElement).open, true);
+  await red.get('.mist-rules-close').trigger('click');
+  assert.equal((red.get('.mist-rules-dialog').element as HTMLDialogElement).open, false);
 
   await red.get('.mist-piece[aria-label="红方兵，1 路第 7 线"]').trigger('click');
   await waitUntil(() => red.findAll('.mist-target').length === 1, 'server legal target did not render');

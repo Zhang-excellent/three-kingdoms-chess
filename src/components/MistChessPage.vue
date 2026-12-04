@@ -34,6 +34,53 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
+const RULE_ASSET_BASE = `${import.meta.env?.BASE_URL ?? './'}images/mist-chess/`;
+
+interface MistRulePage {
+  title: string;
+  image: string;
+  body: string[];
+  note?: string;
+}
+
+const MIST_RULE_PAGES: MistRulePage[] = [
+  {
+    title: '迷雾里能看见什么？',
+    image: 'rules-1.svg',
+    body: [
+      '你只能看见己方棋子，以及它们能走、能吃的落点；其余格子被迷雾覆盖。',
+      '对手的棋子和走法藏在雾里；只有进入你的视野时，才会显形。',
+    ],
+    note: '终局前看不到完整棋盘；终局后自动揭晓。',
+  },
+  {
+    title: '视野怎么算？',
+    image: 'rules-2.svg',
+    body: [
+      '每个己方棋子的合法落点组成视野：车走直线、炮隔子打、马走日、相走田、仕走斜、帅走宫、兵向前（过河后可横走）。',
+      '只亮落点，不亮路径、马腿、象眼和炮架；被挡住的格子不会亮。',
+    ],
+    note: '所以雾的形状会随着你的棋子移动而变化。',
+  },
+  {
+    title: '迷雾里怎么下？',
+    image: 'rules-3.svg',
+    body: [
+      '红方全局第一手不能动炮；第一步走完后，炮恢复正常。',
+      '允许送将、将帅照面；这里没有“不能送将”的限制。',
+      '对手的走法在雾中隐藏，你只能看到轮次、自己的走法和被吃掉的子；通过雾的变化推测对方位置。',
+    ],
+  },
+  {
+    title: '怎么赢？',
+    image: 'rules-4.svg',
+    body: [
+      '沿用中国象棋走法；吃掉对方将帅，立即获胜。',
+      '对方无合法走法也判负；双方可以提和，认输即负。',
+    ],
+    note: '终局后公开完整棋盘和棋谱。',
+  },
+];
 
 interface SavedSession {
   reconnectToken: string;
@@ -75,6 +122,9 @@ const selectedId = ref<string | null>(null), flipped = ref(false);
 const inviteVisible = ref(false), inviteText = ref('');
 const resignDialog = ref<HTMLDialogElement | null>(null), leaveDialog = ref<HTMLDialogElement | null>(null);
 const seatDialog = ref<HTMLDialogElement | null>(null);
+const rulesDialog = ref<HTMLDialogElement | null>(null);
+const rulePage = ref(0);
+const currentRule = computed(() => MIST_RULE_PAGES[rulePage.value] ?? MIST_RULE_PAGES[0]!);
 const menuOpen = ref(false);
 const watching = ref(false);
 const gameAudio = new GameAudio();
@@ -452,6 +502,24 @@ function requestLeave() {
   else void leaveRoom();
 }
 
+function openRules() {
+  rulePage.value = 0;
+  if (rulesDialog.value && !rulesDialog.value.open) rulesDialog.value.showModal();
+}
+
+function closeRules() {
+  rulesDialog.value?.close();
+}
+
+function prevRule() {
+  if (rulePage.value > 0) rulePage.value -= 1;
+}
+
+function nextRule() {
+  if (rulePage.value < MIST_RULE_PAGES.length - 1) rulePage.value += 1;
+  else closeRules();
+}
+
 async function copyInvite() {
   const link = appRouteUrl(location.href, 'mist');
   inviteText.value = link;
@@ -514,7 +582,6 @@ defineExpose({ leaveForNavigation, openSeat });
     </div>
     <header class="mist-heading">
       <div><span class="eyebrow">FOG CHINESE CHESS</span><h1>迷雾象棋</h1></div>
-      <p>沿用中国象棋走法。只能看见己方棋子及其可走、可吃的落点；吃掉将帅获胜。</p>
     </header>
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
@@ -549,7 +616,10 @@ defineExpose({ leaveForNavigation, openSeat });
                 <button type="button" :disabled="busy" @click="menuOpen = false; requestLeave()">离开</button>
               </div>
             </div>
-            <span v-if="session" class="game-board-role">{{ sideLabel(mySide!) }}方</span>
+            <div class="mist-board-menu-right">
+              <button class="mist-rules-button" type="button" @click="openRules">规则</button>
+              <span v-if="session" class="game-board-role">{{ sideLabel(mySide!) }}方</span>
+            </div>
           </div>
           <div class="mist-board-heading">
             <h2>{{ boardTitle }}</h2>
@@ -659,10 +729,6 @@ defineExpose({ leaveForNavigation, openSeat });
             </li>
           </ol>
           <div v-else class="empty-history"><span aria-hidden="true">雾</span><p>{{ roomState?.phase === 'lobby' ? '开局后显示可见行动。' : '暂无可见行动记录。' }}</p></div>
-          <details class="mist-live-rules">
-            <summary>玩法说明</summary>
-            <p>红方全局第一手不能动炮，其余棋子不限；第二手起炮恢复正常。只能看见己方棋子及全部可走、可吃落点，路径和炮架不会自动点亮。允许送将和将帅照面，吃掉将帅立即获胜；终局后才公开完整棋盘与棋谱。</p>
-          </details>
         </aside>
       </section>
     </template>
@@ -683,9 +749,56 @@ defineExpose({ leaveForNavigation, openSeat });
       <h2>退出迷雾象棋？</h2><p>对局进行中离开会按认输结算，席位立即释放。</p>
       <div class="dialog-actions"><button class="tool-button" type="button" @click="leaveDialog?.close()">继续对局</button><button class="primary-button" type="button" @click="leaveRoom">确认退出</button></div>
     </dialog>
+
+    <dialog ref="rulesDialog" class="mist-rules-dialog" aria-labelledby="mist-rules-title">
+      <section class="mist-rules-panel">
+        <header class="mist-rules-head">
+          <div>
+            <span>FOG CHINESE CHESS · 规则</span>
+            <h2 id="mist-rules-title">{{ currentRule.title }}</h2>
+          </div>
+          <button class="mist-rules-close" type="button" aria-label="关闭规则" @click="closeRules">×</button>
+        </header>
+        <div class="mist-rules-body">
+          <figure class="mist-rules-figure">
+            <img :src="`${RULE_ASSET_BASE}${currentRule.image}`" :alt="currentRule.title" decoding="async" />
+          </figure>
+          <div class="mist-rules-copy">
+            <p v-for="(line, index) in currentRule.body" :key="index">{{ line }}</p>
+            <p v-if="currentRule.note" class="mist-rules-note">{{ currentRule.note }}</p>
+          </div>
+        </div>
+        <footer class="mist-rules-foot">
+          <button type="button" :disabled="rulePage === 0" @click="prevRule">上一页</button>
+          <span>{{ rulePage + 1 }} / {{ MIST_RULE_PAGES.length }}</span>
+          <button type="button" @click="nextRule">{{ rulePage === MIST_RULE_PAGES.length - 1 ? '完成' : '下一页' }}</button>
+        </footer>
+      </section>
+    </dialog>
   </main>
 </template>
 
 <style scoped>
-.mist-page{width:min(1180px,100%);min-width:0;margin:0 auto;padding:24px 0 54px;overflow-x:clip;--mist-red:#a64b3c;--mist-black:#343e48}.mist-page-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:13px;border-bottom:1px solid #ded2c1}.mist-page-nav .plain-button{font-size:15px;font-weight:600;color:#5b4d3e}.mist-side-chip{padding:4px 10px;border:1px solid #d7c6ab;border-radius:999px;background:#fffaf0;color:#745e3f;font-size:10px;font-weight:700}.mist-side-chip.red{color:var(--mist-red);border-color:#d5a79e}.mist-side-chip.black{color:var(--mist-black);border-color:#afb5bb}.mist-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:18px}.mist-heading h1{margin:5px 0 0;font:700 42px/1.15 "Songti SC","SimSun",serif;letter-spacing:4px;color:#3c332a}.mist-heading p{max-width:520px;margin:0;color:#7e6e5b;font-size:12px;line-height:1.8;text-align:right}.mist-game-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:20px}.mist-board-column{display:grid;gap:10px;min-width:0}.mist-board-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(660px,100%);margin:0 auto 2px;padding:0 2px}.mist-board-heading h2{margin:0;font:700 20px/1.25 "Songti SC","SimSun",serif;color:#3f352b}.mist-board-heading span{padding:5px 10px;border:1px solid #d8cab5;border-radius:999px;background:#fffdf8;color:#847461;font-size:10px}.mist-board-frame{width:100%;max-width:660px;margin:0 auto}.mist-board-svg:not(.playable) .mist-piece{cursor:default}.mist-fog-layer{pointer-events:none}.mist-fog-cell{fill:#172022;opacity:.94;stroke:#0d1315;stroke-width:1;filter:drop-shadow(0 2px 2px #0003)}.mist-board-frame.full-board .mist-fog-cell{opacity:0}.mist-piece{cursor:pointer;transition:transform .18s ease;outline-offset:1px}.mist-piece-shadow{fill:#603f3270}.mist-piece-face{stroke-width:1.6;filter:drop-shadow(0 2px 2px #0002)}.mist-piece.red .mist-piece-face{fill:#b6503e;stroke:#83392e}.mist-piece.black .mist-piece-face{fill:#343e48;stroke:#202b36}.mist-piece-rim{fill:none;stroke:#fff3d9;stroke-width:.8;opacity:.52}.mist-piece text{text-anchor:middle;dominant-baseline:central;fill:#fff6e3;font:27px "STKaiti","KaiTi","Songti SC",serif;pointer-events:none}.mist-piece text.general{font-size:32px;font-weight:600}.mist-selection-ring{fill:none;stroke:#fffaf0;stroke-width:3;opacity:0}.mist-piece.selected .mist-selection-ring{opacity:1;filter:drop-shadow(0 0 2px #805c28)}.mist-target{cursor:pointer}.mist-table-seat{--seat-color:#a64b3c;display:flex;align-items:center;gap:12px;width:min(660px,100%);min-height:62px;margin:0 auto;padding:8px 13px;border:1px solid #d6c7b3;border-radius:12px;background:linear-gradient(145deg,#fffdf8,#f8f2e8);color:#4d4236;text-align:left;transition:border-color .16s ease,box-shadow .16s ease}.mist-table-seat.black{--seat-color:#343e48}.mist-table-seat.opponent-seat{margin-bottom:2px}.mist-table-seat.self-seat{margin-top:2px}.mist-table-seat.active{border-color:var(--seat-color);box-shadow:inset 3px 0 var(--seat-color),0 7px 18px #59432310}.mist-table-seat.self{border-color:color-mix(in srgb,var(--seat-color) 55%,#d6c7b3)}.mist-seat-avatar{display:grid;place-items:center;width:44px;height:44px;flex:none;overflow:hidden;border:1px solid var(--seat-color);border-radius:9px;background:var(--seat-color);color:#fff8e8;font:700 23px/1 "STKaiti","KaiTi",serif}.mist-seat-avatar.placeholder{border-color:#c8bbab;background:#e7e1d7;color:#9c9080}.mist-seat-avatar img{width:100%;height:100%;object-fit:cover}.mist-seat-copy{display:grid;gap:2px;min-width:0;flex:1}.mist-seat-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.3 "Songti SC","SimSun",serif}.mist-seat-copy small{color:#8c7d6a;font-size:10px}.mist-table-seat>em{padding:3px 8px;border-radius:999px;background:#eee6da;color:#786a58;font-size:9px;font-style:normal;white-space:nowrap}.mist-table-seat.ready>em{background:#e4efe4;color:#39704b}.mist-table-actions{justify-content:center;flex-wrap:wrap;padding:2px 0 4px}.mist-table-actions>button{min-height:42px}.mist-invite-text{width:min(660px,100%);margin:0 auto;padding:9px 11px;border:1px solid #d8cab5;border-radius:8px;background:#fffefb;color:#625444;font:500 11px/1.55 ui-monospace,Consolas,monospace;resize:none}.mist-history{position:sticky;top:16px;min-width:0;padding:16px;border:1px solid #ddd0bd;border-radius:12px;background:#fffdf8}.mist-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px;color:#645647;font-size:12px}.mist-history-heading span{color:#94846f;font-size:10px}.mist-history-hint{margin:0 0 12px;padding:9px 10px;border-radius:8px;background:#f2ede4;color:#7d705f;font-size:10px;line-height:1.65}.mist-history h3.red,.mist-history strong.red{color:var(--mist-red)}.mist-history h3.black,.mist-history strong.black{color:var(--mist-black)}.mist-history .last-move-card{padding:14px}.mist-history .move-list{max-height:420px;overflow:auto}.mist-history .empty-history{display:block;padding:24px 8px;text-align:center;border:0}.mist-live-rules{margin-top:16px;padding-top:13px;border-top:1px solid #e4d9ca;color:#7e705f;font-size:11px;line-height:1.7}.mist-live-rules summary{cursor:pointer;font-weight:600;color:#715b3c}.mist-live-rules p{margin:8px 0 0}.mist-seat-dialog{width:min(380px,calc(100vw - 32px));padding:24px}.mist-seat-dialog form{display:grid;gap:16px}.mist-seat-dialog h2{font:700 24px "Songti SC","SimSun",serif}.mist-seat-dialog label{display:grid;gap:7px;color:#615344;font-size:14px;font-weight:600}.mist-seat-dialog input{height:46px;border:1px solid #d8cab5;border-radius:9px;background:#fffefb;padding:0 13px;color:#3f352b;font:500 16px/1 inherit;outline:none}.mist-seat-dialog input:focus{border-color:#a78147;box-shadow:0 0 0 3px #a7814718}.mist-seat-dialog::backdrop,.mist-page .reset-dialog::backdrop{background:#372c204f;backdrop-filter:blur(2px)}@media(max-width:860px){.mist-game-layout{grid-template-columns:1fr}.mist-history{position:static;margin-top:4px}.mist-heading p{max-width:390px}.mist-table-actions{justify-content:flex-start}}@media(max-width:640px){.mist-page{padding:14px 0 38px}.mist-page-nav{margin-bottom:14px}.mist-heading{display:block;margin-bottom:17px}.mist-heading h1{font-size:31px;letter-spacing:3px}.mist-heading p{margin-top:8px;text-align:left;font-size:11px}.mist-board-heading h2{font-size:17px}.mist-table-seat{min-height:58px;padding:8px 10px;gap:9px}.mist-seat-avatar{width:38px;height:38px;font-size:20px}.mist-seat-copy strong{font-size:15px}.mist-table-seat>em{max-width:74px;overflow:hidden;text-overflow:ellipsis}.mist-table-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mist-table-actions>button{width:100%;margin:0}.mist-history{padding:12px}.mist-fog-cell{opacity:.95}.mist-seat-dialog{padding:20px}}
+.mist-page{width:min(1180px,100%);min-width:0;margin:0 auto;padding:24px 0 54px;overflow-x:clip;--mist-red:#a64b3c;--mist-black:#343e48}.mist-page-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:13px;border-bottom:1px solid #ded2c1}.mist-page-nav .plain-button{font-size:15px;font-weight:600;color:#5b4d3e}.mist-side-chip{padding:4px 10px;border:1px solid #d7c6ab;border-radius:999px;background:#fffaf0;color:#745e3f;font-size:10px;font-weight:700}.mist-side-chip.red{color:var(--mist-red);border-color:#d5a79e}.mist-side-chip.black{color:var(--mist-black);border-color:#afb5bb}.mist-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:18px}.mist-heading h1{margin:5px 0 0;font:700 42px/1.15 "Songti SC","SimSun",serif;letter-spacing:4px;color:#3c332a}.mist-heading p{max-width:520px;margin:0;color:#7e6e5b;font-size:12px;line-height:1.8;text-align:right}.mist-board-menu-right{display:flex;align-items:center;gap:9px;margin-left:auto}.mist-board-menu-right .game-board-role{margin-left:0}.mist-rules-button{min-height:34px;padding:6px 12px;border:1px solid #c8b390;border-radius:7px;background:#fffaf0;color:#715b3c;font-size:11px;font-weight:600}.mist-rules-button:hover{border-color:#a67b45;background:#f6ecdc}.mist-game-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:start;gap:20px}.mist-board-column{display:grid;gap:10px;min-width:0}.mist-board-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(660px,100%);margin:0 auto 2px;padding:0 2px}.mist-board-heading h2{margin:0;font:700 20px/1.25 "Songti SC","SimSun",serif;color:#3f352b}.mist-board-heading span{padding:5px 10px;border:1px solid #d8cab5;border-radius:999px;background:#fffdf8;color:#847461;font-size:10px}.mist-board-frame{width:100%;max-width:660px;margin:0 auto}.mist-board-svg:not(.playable) .mist-piece{cursor:default}.mist-fog-layer{pointer-events:none}.mist-fog-cell{fill:#172022;opacity:.94;stroke:#0d1315;stroke-width:1;filter:drop-shadow(0 2px 2px #0003)}.mist-board-frame.full-board .mist-fog-cell{opacity:0}.mist-piece{cursor:pointer;transition:transform .18s ease;outline-offset:1px}.mist-piece-shadow{fill:#603f3270}.mist-piece-face{stroke-width:1.6;filter:drop-shadow(0 2px 2px #0002)}.mist-piece.red .mist-piece-face{fill:#b6503e;stroke:#83392e}.mist-piece.black .mist-piece-face{fill:#343e48;stroke:#202b36}.mist-piece-rim{fill:none;stroke:#fff3d9;stroke-width:.8;opacity:.52}.mist-piece text{text-anchor:middle;dominant-baseline:central;fill:#fff6e3;font:27px "STKaiti","KaiTi","Songti SC",serif;pointer-events:none}.mist-piece text.general{font-size:32px;font-weight:600}.mist-selection-ring{fill:none;stroke:#fffaf0;stroke-width:3;opacity:0}.mist-piece.selected .mist-selection-ring{opacity:1;filter:drop-shadow(0 0 2px #805c28)}.mist-target{cursor:pointer}.mist-table-seat{--seat-color:#a64b3c;display:flex;align-items:center;gap:12px;width:min(660px,100%);min-height:62px;margin:0 auto;padding:8px 13px;border:1px solid #d6c7b3;border-radius:12px;background:linear-gradient(145deg,#fffdf8,#f8f2e8);color:#4d4236;text-align:left;transition:border-color .16s ease,box-shadow .16s ease}.mist-table-seat.black{--seat-color:#343e48}.mist-table-seat.opponent-seat{margin-bottom:2px}.mist-table-seat.self-seat{margin-top:2px}.mist-table-seat.active{border-color:var(--seat-color);box-shadow:inset 3px 0 var(--seat-color),0 7px 18px #59432310}.mist-table-seat.self{border-color:color-mix(in srgb,var(--seat-color) 55%,#d6c7b3)}.mist-seat-avatar{display:grid;place-items:center;width:44px;height:44px;flex:none;overflow:hidden;border:1px solid var(--seat-color);border-radius:9px;background:var(--seat-color);color:#fff8e8;font:700 23px/1 "STKaiti","KaiTi",serif}.mist-seat-avatar.placeholder{border-color:#c8bbab;background:#e7e1d7;color:#9c9080}.mist-seat-avatar img{width:100%;height:100%;object-fit:cover}.mist-seat-copy{display:grid;gap:2px;min-width:0;flex:1}.mist-seat-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.3 "Songti SC","SimSun",serif}.mist-seat-copy small{color:#8c7d6a;font-size:10px}.mist-table-seat>em{padding:3px 8px;border-radius:999px;background:#eee6da;color:#786a58;font-size:9px;font-style:normal;white-space:nowrap}.mist-table-seat.ready>em{background:#e4efe4;color:#39704b}.mist-table-actions{justify-content:center;flex-wrap:wrap;padding:2px 0 4px}.mist-table-actions>button{min-height:42px}.mist-invite-text{width:min(660px,100%);margin:0 auto;padding:9px 11px;border:1px solid #d8cab5;border-radius:8px;background:#fffefb;color:#625444;font:500 11px/1.55 ui-monospace,Consolas,monospace;resize:none}.mist-history{position:sticky;top:16px;min-width:0;padding:16px;border:1px solid #ddd0bd;border-radius:12px;background:#fffdf8}.mist-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px;color:#645647;font-size:12px}.mist-history-heading span{color:#94846f;font-size:10px}.mist-history-hint{margin:0 0 12px;padding:9px 10px;border-radius:8px;background:#f2ede4;color:#7d705f;font-size:10px;line-height:1.65}.mist-history h3.red,.mist-history strong.red{color:var(--mist-red)}.mist-history h3.black,.mist-history strong.black{color:var(--mist-black)}.mist-history .last-move-card{padding:14px}.mist-history .move-list{max-height:420px;overflow:auto}.mist-history .empty-history{display:block;padding:24px 8px;text-align:center;border:0}.mist-seat-dialog{width:min(380px,calc(100vw - 32px));padding:24px}.mist-seat-dialog form{display:grid;gap:16px}.mist-seat-dialog h2{font:700 24px "Songti SC","SimSun",serif}.mist-seat-dialog label{display:grid;gap:7px;color:#615344;font-size:14px;font-weight:600}.mist-seat-dialog input{height:46px;border:1px solid #d8cab5;border-radius:9px;background:#fffefb;padding:0 13px;color:#3f352b;font:500 16px/1 inherit;outline:none}.mist-seat-dialog input:focus{border-color:#a78147;box-shadow:0 0 0 3px #a7814718}.mist-seat-dialog::backdrop,.mist-page .reset-dialog::backdrop{background:#372c204f;backdrop-filter:blur(2px)}
+.mist-rules-dialog{width:min(920px,calc(100vw - 28px));max-width:min(920px,calc(100vw - 28px));max-height:min(88vh,820px);padding:0;border:1px solid #d6c5aa;border-radius:16px;background:#fffaf0;color:#493d31;box-shadow:0 30px 90px #2d201345;overflow:hidden}
+.mist-rules-dialog::backdrop{background:#2d22174f;backdrop-filter:blur(3px)}
+.mist-rules-panel{display:flex;flex-direction:column;max-height:min(88vh,820px)}
+.mist-rules-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 22px 14px;border-bottom:1px solid #e4d9ca;flex:none}
+.mist-rules-head span{display:block;color:#a1713f;font-size:9px;font-weight:700;letter-spacing:.16em}
+.mist-rules-head h2{margin:4px 0 0;font:700 27px/1.2 "Songti SC","SimSun",serif;letter-spacing:2px;color:#403328}
+.mist-rules-close{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid #d6c5aa;border-radius:9px;background:#fffdf8;color:#6d5a43;font:400 24px/1 "Songti SC",serif}
+.mist-rules-close:hover{background:#f4e9d8;border-color:#b99a68}
+.mist-rules-body{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:20px;min-height:0;padding:18px 22px;overflow-y:auto;overscroll-behavior:contain}
+.mist-rules-figure{display:grid;place-items:center;align-self:start;margin:0;overflow:hidden;border:1px solid #e0cfb5;border-radius:11px;background:#f6ead6}
+.mist-rules-figure img{display:block;width:100%;height:auto;max-height:min(46vh,420px);object-fit:contain}
+.mist-rules-copy{display:grid;align-content:start;gap:11px;color:#4f4235;font-size:16px;line-height:1.9}
+.mist-rules-copy p{margin:0}
+.mist-rules-note{padding:9px 11px;border-left:3px solid #a64b3c;border-radius:0 6px 6px 0;background:#f6ecdc;color:#765433;font-size:13px;line-height:1.8}
+.mist-rules-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:12px 22px;border-top:1px solid #e4d9ca;background:#fffaf0}
+.mist-rules-foot button{min-width:92px;min-height:44px;padding:9px 16px;border:1px solid #c8b390;border-radius:8px;background:#fffdf8;color:#654f36;font-size:13px;font-weight:600}
+.mist-rules-foot button:last-child{border-color:#a64b3c;background:#a64b3c;color:#fff6e6}
+.mist-rules-foot button:last-child:hover:not(:disabled){background:#963e31}
+.mist-rules-foot span{color:#7b6a55;font-size:12px;font-weight:600;letter-spacing:.08em}
+@media(max-width:860px){.mist-game-layout{grid-template-columns:1fr}.mist-history{position:static;margin-top:4px}.mist-heading p{max-width:390px}.mist-table-actions{justify-content:flex-start}}@media(max-width:640px){.mist-page{padding:14px 0 38px}.mist-page-nav{margin-bottom:14px}.mist-heading{display:block;margin-bottom:17px}.mist-heading h1{font-size:31px;letter-spacing:3px}.mist-heading p{margin-top:8px;text-align:left;font-size:11px}.mist-board-heading h2{font-size:17px}.mist-table-seat{min-height:58px;padding:8px 10px;gap:9px}.mist-seat-avatar{width:38px;height:38px;font-size:20px}.mist-seat-copy strong{font-size:15px}.mist-table-seat>em{max-width:74px;overflow:hidden;text-overflow:ellipsis}.mist-table-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mist-table-actions>button{width:100%;margin:0}.mist-history{padding:12px}.mist-fog-cell{opacity:.95}.mist-seat-dialog{padding:20px}}
+@media(max-width:720px){.mist-rules-dialog{width:calc(100vw - 12px);max-height:92vh;border-radius:12px}.mist-rules-panel{max-height:92vh}.mist-rules-head{padding:14px 16px 12px}.mist-rules-head h2{font-size:23px}.mist-rules-body{grid-template-columns:1fr;gap:13px;padding:13px 16px}.mist-rules-figure img{max-height:36vh}.mist-rules-copy{font-size:15px;line-height:1.85}.mist-rules-foot{padding:10px 14px;gap:8px}.mist-rules-foot button{min-height:46px;min-width:0;flex:1;padding:8px 10px}.mist-rules-foot span{flex:none;min-width:48px;text-align:center;font-size:11px}.mist-rules-button{min-height:32px;padding:5px 9px;font-size:10px}}
 </style>
