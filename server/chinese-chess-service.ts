@@ -463,10 +463,14 @@ export class ChineseChessService {
     const engineSide = this.engineSide;
     const initialFen = initialChineseFen();
     const moves = chineseUciHistory(this.game);
+    const legalCount = allLegalChineseMoves(this.game, engineSide).length;
+    const inCheck = isChineseKingInCheck(this.game.pieces, engineSide);
+    const lastCaptured = !!this.game.history.at(-1)?.captured;
+    const randomize = this.engineTier === 'training' && legalCount > 1 && !inCheck && !lastCaptured;
     this.engineThinking = true;
     this.engineError = null;
     this.version++;
-    void this.engine.bestMove({ initialFen, moves }, this.engineTier).then(bestMove => {
+    void this.engine.bestMove({ initialFen, moves, randomize }, this.engineTier).then(bestMove => {
       if (generation !== this.engineGeneration || !this.game || this.gameToken !== gameToken
         || this.phase !== 'playing' || this.game.turn !== engineSide
         || this.game.history.length !== expectedHistoryLength) return;

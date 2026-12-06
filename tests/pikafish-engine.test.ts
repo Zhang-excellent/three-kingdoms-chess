@@ -18,7 +18,8 @@ const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => 
   hashMb: 16,
   moveTimeMs: 100,
   trainingDepth: 12,
-  trainingMultiPv: 2,
+  trainingMultiPv: 3,
+  trainingMaxLossCp: 50,
   searchTimeoutMs: 1_000,
   startupTimeoutMs: 3_000,
   maxQueue: 0,
@@ -41,7 +42,8 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.hashMb, 64);
   assert.equal(config.moveTimeMs, 800);
   assert.equal(config.trainingDepth, 12);
-  assert.equal(config.trainingMultiPv, 2);
+  assert.equal(config.trainingMultiPv, 3);
+  assert.equal(config.trainingMaxLossCp, 50);
   assert.equal(config.searchTimeoutMs, 6_000);
   assert.equal(config.maxQueue, 2);
 });

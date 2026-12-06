@@ -18,6 +18,13 @@ export class PikafishError extends Error {
 export interface ChineseEngineRequest {
   initialFen: string;
   moves: string[];
+  randomize?: boolean;
+}
+
+interface TrainingCandidate {
+  move: string;
+  cp: number | null;
+  mate: number | null;
 }
 
 export interface ChineseEngineClient {
@@ -36,6 +43,7 @@ export interface PikafishConfig {
   moveTimeMs: number;
   trainingDepth: number;
   trainingMultiPv: number;
+  trainingMaxLossCp: number;
   searchTimeoutMs: number;
   startupTimeoutMs: number;
   maxQueue: number;
@@ -61,7 +69,8 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     hashMb: boundedInteger(env.PIKAFISH_HASH_MB, 64, 16, 1024),
     moveTimeMs: boundedInteger(env.PIKAFISH_MOVE_TIME_MS, 800, 100, 10_000),
     trainingDepth: boundedInteger(env.PIKAFISH_TRAINING_DEPTH, 12, 1, 30),
-    trainingMultiPv: boundedInteger(env.PIKAFISH_TRAINING_MULTIPV, 2, 1, 5),
+    trainingMultiPv: boundedInteger(env.PIKAFISH_TRAINING_MULTIPV, 3, 1, 5),
+    trainingMaxLossCp: boundedInteger(env.PIKAFISH_TRAINING_MAX_LOSS_CP, 50, 0, 300),
     searchTimeoutMs: boundedInteger(env.PIKAFISH_SEARCH_TIMEOUT_MS, 6_000, 200, 30_000),
     startupTimeoutMs: boundedInteger(env.PIKAFISH_STARTUP_TIMEOUT_MS, 8_000, 1_000, 30_000),
     maxQueue: boundedInteger(env.PIKAFISH_MAX_QUEUE, 2, 0, 8),
@@ -76,7 +85,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private options = new Set<string>();
   private stdoutTail = '';
   private stderrTail = '';
-  private candidates = new Map<number, string>();
+  private candidates = new Map<number, TrainingCandidate>();
   private queueSize = 0;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -142,20 +151,36 @@ export class PikafishEngineClient implements ChineseEngineClient {
       );
       const bestMove = line.trim().split(/\s+/)[1] ?? '(none)';
       if (bestMove === '(none)' || bestMove === '0000') return null;
-      return tier === 'training' ? this.chooseTrainingMove(bestMove) : bestMove;
+      return tier === 'training' ? this.chooseTrainingMove(bestMove, request) : bestMove;
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed.'));
       throw error;
     }
   }
 
-  private chooseTrainingMove(bestMove: string): string {
+  private chooseTrainingMove(bestMove: string, request: ChineseEngineRequest): string {
+    if (request.randomize === false) return bestMove;
     const candidates = Array.from(this.candidates.entries())
       .sort(([left], [right]) => left - right)
       .slice(0, this.config.trainingMultiPv)
-      .map(([, move]) => move);
-    if (!candidates.length) return bestMove;
-    return candidates[Math.floor(Math.random() * candidates.length)] ?? bestMove;
+      .map(([, candidate]) => candidate);
+    const best = candidates[0];
+    if (!best || best.mate !== null || best.cp === null) return bestMove;
+
+    const eligible = candidates.filter(candidate =>
+      candidate.mate === null
+      && candidate.cp !== null
+      && best.cp! - candidate.cp <= this.config.trainingMaxLossCp);
+    if (eligible.length < 2) return bestMove;
+
+    const weights = [3, 1, 1];
+    const total = eligible.reduce((sum, _, index) => sum + (weights[index] ?? 1), 0);
+    let roll = Math.random() * total;
+    for (let index = 0; index < eligible.length; index += 1) {
+      roll -= weights[index] ?? 1;
+      if (roll <= 0) return eligible[index]!.move;
+    }
+    return bestMove;
   }
 
   private async ensureStarted(): Promise<void> {
@@ -249,7 +274,15 @@ export class PikafishEngineClient implements ChineseEngineClient {
     if (line.startsWith('info ')) {
       const multipv = /\bmultipv (\d+)\b/.exec(line);
       const pv = /\bpv (\S+)/.exec(line);
-      if (multipv && pv) this.candidates.set(Number(multipv[1]), pv[1]);
+      const cp = /\bscore cp (-?\d+)\b/.exec(line);
+      const mate = /\bscore mate (-?\d+)\b/.exec(line);
+      if (multipv && pv) {
+        this.candidates.set(Number(multipv[1]), {
+          move: pv[1],
+          cp: cp ? Number(cp[1]) : null,
+          mate: mate ? Number(mate[1]) : null,
+        });
+      }
     }
     const waiterIndex = this.waiters.findIndex(waiter => waiter.predicate(line));
     if (waiterIndex < 0) return;
