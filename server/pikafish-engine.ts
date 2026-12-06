@@ -45,6 +45,9 @@ export interface PikafishConfig {
   trainingDepth: number;
   trainingMultiPv: number;
   trainingMaxLossCp: number;
+  beginnerDepth: number;
+  beginnerMultiPv: number;
+  beginnerMaxLossCp: number;
   searchTimeoutMs: number;
   startupTimeoutMs: number;
   maxQueue: number;
@@ -72,6 +75,9 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     trainingDepth: boundedInteger(env.PIKAFISH_TRAINING_DEPTH, 12, 1, 30),
     trainingMultiPv: boundedInteger(env.PIKAFISH_TRAINING_MULTIPV, 3, 1, 5),
     trainingMaxLossCp: boundedInteger(env.PIKAFISH_TRAINING_MAX_LOSS_CP, 50, 0, 300),
+    beginnerDepth: boundedInteger(env.PIKAFISH_BEGINNER_DEPTH, 8, 1, 30),
+    beginnerMultiPv: boundedInteger(env.PIKAFISH_BEGINNER_MULTIPV, 3, 1, 5),
+    beginnerMaxLossCp: boundedInteger(env.PIKAFISH_BEGINNER_MAX_LOSS_CP, 300, 0, 500),
     searchTimeoutMs: boundedInteger(env.PIKAFISH_SEARCH_TIMEOUT_MS, 6_000, 200, 30_000),
     startupTimeoutMs: boundedInteger(env.PIKAFISH_STARTUP_TIMEOUT_MS, 8_000, 1_000, 30_000),
     maxQueue: boundedInteger(env.PIKAFISH_MAX_QUEUE, 2, 0, 8),
@@ -181,12 +187,15 @@ export class PikafishEngineClient implements ChineseEngineClient {
     }
     const child = this.child;
     if (!child) throw new PikafishError('UNAVAILABLE', 'Pikafish process is not running.');
+    const randomTier = tier !== 'master';
+    const depth = tier === 'beginner' ? this.config.beginnerDepth : this.config.trainingDepth;
+    const multiPv = tier === 'beginner' ? this.config.beginnerMultiPv : this.config.trainingMultiPv;
     this.candidates.clear();
     this.writeLine(`position fen ${request.initialFen}${request.moves.length ? ` moves ${request.moves.join(' ')}` : ''}`);
     if (this.options.has('multipv'))
-      this.writeLine(`setoption name MultiPV value ${tier === 'training' ? this.config.trainingMultiPv : 1}`);
-    this.writeLine(tier === 'training'
-      ? `go depth ${this.config.trainingDepth}`
+      this.writeLine(`setoption name MultiPV value ${randomTier ? multiPv : 1}`);
+    this.writeLine(randomTier
+      ? `go depth ${depth}`
       : `go movetime ${this.config.moveTimeMs}`);
     try {
       const line = await this.waitFor(
@@ -196,29 +205,31 @@ export class PikafishEngineClient implements ChineseEngineClient {
       );
       const bestMove = line.trim().split(/\s+/)[1] ?? '(none)';
       if (bestMove === '(none)' || bestMove === '0000') return null;
-      return tier === 'training' ? this.chooseTrainingMove(bestMove, request) : bestMove;
+      return randomTier ? this.chooseRandomMove(bestMove, request, tier) : bestMove;
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed.'));
       throw error;
     }
   }
 
-  private chooseTrainingMove(bestMove: string, request: ChineseEngineRequest): string {
+  private chooseRandomMove(bestMove: string, request: ChineseEngineRequest, tier: ChineseEngineTier): string {
     if (request.randomize === false) return bestMove;
+    const beginner = tier === 'beginner';
     const candidates = Array.from(this.candidates.entries())
       .sort(([left], [right]) => left - right)
-      .slice(0, this.config.trainingMultiPv)
+      .slice(0, beginner ? this.config.beginnerMultiPv : this.config.trainingMultiPv)
       .map(([, candidate]) => candidate);
     const best = candidates[0];
     if (!best || best.mate !== null || best.cp === null) return bestMove;
 
+    const maxLossCp = beginner ? this.config.beginnerMaxLossCp : this.config.trainingMaxLossCp;
     const eligible = candidates.filter(candidate =>
       candidate.mate === null
       && candidate.cp !== null
-      && best.cp! - candidate.cp <= this.config.trainingMaxLossCp);
+      && best.cp! - candidate.cp <= maxLossCp);
     if (eligible.length < 2) return bestMove;
 
-    const weights = [3, 1, 1];
+    const weights = beginner ? [1, 1, 1] : [3, 1, 1];
     const total = eligible.reduce((sum, _, index) => sum + (weights[index] ?? 1), 0);
     let roll = Math.random() * total;
     for (let index = 0; index < eligible.length; index += 1) {

@@ -203,10 +203,10 @@ export class ChineseChessService {
     if (!found.ok) return found;
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换对手。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择要切换的席位。', found.player);
-    if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training')
+    if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training' && tierValue !== 'beginner')
       return this.fail('INVALID_TIER', '请选择正确的难度。', found.player);
-    const tier: ChineseEngineTier = tierValue === 'training' ? 'training' : 'master';
-    const tierName = tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    const tier: ChineseEngineTier = tierValue === 'training' ? 'training' : tierValue === 'beginner' ? 'beginner' : 'master';
+    const tierName = tier === 'beginner' ? '郭啸天' : tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
     if (sideValue === found.player.side) return this.fail('INVALID_SIDE', `不能把${tierName}放在自己的席位。`, found.player);
     if (!this.engine?.configured)
       return this.fail('ENGINE_UNAVAILABLE', `${tierName}暂不可用。`, found.player);
@@ -513,7 +513,7 @@ export class ChineseChessService {
     const legalCount = allLegalChineseMoves(this.game, engineSide).length;
     const inCheck = isChineseKingInCheck(this.game.pieces, engineSide);
     const lastCaptured = !!this.game.history.at(-1)?.captured;
-    const randomize = this.engineTier === 'training' && legalCount > 1 && !inCheck && !lastCaptured;
+    const randomize = this.engineTier !== 'master' && legalCount > 1 && !inCheck && !lastCaptured;
     this.engineThinking = true;
     this.engineError = null;
     this.version++;
@@ -563,7 +563,8 @@ export class ChineseChessService {
   }
 
   private engineLabel(): string {
-    return this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    return this.engineTier === 'beginner' ? '郭啸天'
+      : this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
   }
 
   private failEngineTurn(generation: number, error: unknown): void {

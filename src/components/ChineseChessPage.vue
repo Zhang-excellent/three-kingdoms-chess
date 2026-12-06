@@ -37,8 +37,10 @@ const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
 const ENGINE_MASTER_NAME = '东邪-黄药师';
 const ENGINE_TRAINING_NAME = '长春子-丘处机';
+const ENGINE_BEGINNER_NAME = '郭啸天';
 const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
 const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.png';
+const ENGINE_BEGINNER_AVATAR = 'images/guo-xiaotian.png';
 
 interface SavedSession { reconnectToken: string; playerId: string }
 
@@ -72,8 +74,10 @@ let resumeAttempt = 0;
 
 const roomState = computed(() => state.value ?? inspected.value);
 const engineTier = computed<ChineseEngineTier>(() => roomState.value?.engineTier ?? 'master');
-const engineDisplayName = computed(() => engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
-const engineAvatar = computed(() => engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
+const engineDisplayName = computed(() => engineTier.value === 'beginner'
+  ? ENGINE_BEGINNER_NAME : engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
+const engineAvatar = computed(() => engineTier.value === 'beginner'
+  ? ENGINE_BEGINNER_AVATAR : engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
 const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<ChineseGame>(() => roomState.value?.game ?? newChineseGame());
 const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
@@ -702,6 +706,12 @@ defineExpose({ leaveForNavigation, openSeat });
         @click="selectEngineOpponent('training')">
         <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_TRAINING_AVATAR" alt=""></span>
         <span><strong>{{ ENGINE_TRAINING_NAME }}</strong></span>
+        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
+      </button>
+      <button type="button" class="engine-choice beginner" data-tier="beginner" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
+        @click="selectEngineOpponent('beginner')">
+        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_BEGINNER_AVATAR" alt=""></span>
+        <span><strong>{{ ENGINE_BEGINNER_NAME }}</strong></span>
         <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
       </button>
       </template>
