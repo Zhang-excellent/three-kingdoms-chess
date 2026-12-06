@@ -13,6 +13,7 @@ import {
 } from '../chinese-chess.ts';
 import type {
   ChineseAck,
+  ChineseEngineTier,
   ChineseGame,
   ChineseMoveIntent,
   ChinesePiece,
@@ -34,8 +35,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
-const engineDisplayName = '东邪-黄药师';
-const engineAvatar = 'images/huang-yaoshi.png';
+const ENGINE_MASTER_NAME = '东邪-黄药师';
+const ENGINE_TRAINING_NAME = '长春子-丘处机';
+const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
+const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.svg';
 
 interface SavedSession { reconnectToken: string; playerId: string }
 
@@ -66,6 +69,9 @@ let socket: Socket | null = null;
 let resumeAttempt = 0;
 
 const roomState = computed(() => state.value ?? inspected.value);
+const engineTier = computed<ChineseEngineTier>(() => roomState.value?.engineTier ?? 'master');
+const engineDisplayName = computed(() => engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
+const engineAvatar = computed(() => engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
 const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<ChineseGame>(() => roomState.value?.game ?? newChineseGame());
 const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
@@ -91,9 +97,9 @@ const boardTitle = computed(() => {
     if (!mySide.value) return '本局结束';
     return game.value.winner === mySide.value ? '你获胜' : '你失败';
   }
-  if (room.engineThinking && room.engineSide === game.value.turn) return `${engineDisplayName}思考中…`;
+  if (room.engineThinking && room.engineSide === game.value.turn) return `${engineDisplayName.value}思考中…`;
   const active = room.players.find(player => player.side === game.value.turn);
-  const name = active?.nickname || (room.engineSide === game.value.turn ? engineDisplayName : chineseSideName(game.value.turn));
+  const name = active?.nickname || (room.engineSide === game.value.turn ? engineDisplayName.value : chineseSideName(game.value.turn));
   return `轮到 ${name} 行棋`;
 });
 const resultText = computed(() => {
@@ -116,10 +122,10 @@ const topSide = computed<ChineseSide>(() => flipped.value ? 'red' : 'black');
 const bottomSide = computed<ChineseSide>(() => otherChineseSide(topSide.value));
 const sidePlayer = (side: ChineseSide) => roomState.value?.players.find(player => player.side === side) ?? null;
 const engineOn = (side: ChineseSide) => engineSide.value === side;
-const avatarFor = (side: ChineseSide) => engineOn(side) ? engineAvatar
+const avatarFor = (side: ChineseSide) => engineOn(side) ? engineAvatar.value
   : backendAssetUrl(sidePlayer(side)?.avatar) || (sidePlayer(side) ? guestAvatar : null);
 const sideLabel = (side: ChineseSide) => chineseSideName(side);
-const seatName = (side: ChineseSide) => engineOn(side) ? engineDisplayName
+const seatName = (side: ChineseSide) => engineOn(side) ? engineDisplayName.value
   : sidePlayer(side)?.nickname || '等待棋友';
 const seatSubtitle = (side: ChineseSide) => `${sideLabel(side)}席位`;
 const pieceLabel = (piece: ChinesePiece) =>
@@ -260,7 +266,7 @@ function openOpponentSeat(side: ChineseSide) {
   engineDialog.value?.showModal();
 }
 
-async function selectEngineOpponent() {
+async function selectEngineOpponent(tier: ChineseEngineTier) {
   if (!session.value || !engineDialogSide.value || busy.value) return;
   error.value = '';
   busy.value = true;
@@ -268,6 +274,7 @@ async function selectEngineOpponent() {
     const ack = await emitAck<{ state: ChineseState }>('chinese:engine-select', {
       reconnectToken: session.value.reconnectToken,
       side: engineDialogSide.value,
+      tier,
     });
     if (!ack.ok) {
       error.value = ack.error;
@@ -651,12 +658,20 @@ defineExpose({ leaveForNavigation, openSeat });
         <span class="engine-fish-mark" aria-hidden="true"><img :src="engineAvatar" alt=""></span>
         <div><strong>{{ engineDisplayName }}</strong><small>{{ sideLabel(engineDialogSide) }}</small></div>
       </div>
-      <button v-else type="button" class="engine-choice" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
-        @click="selectEngineOpponent">
-        <span class="engine-fish-mark" aria-hidden="true"><img :src="engineAvatar" alt=""></span>
-        <span><strong>{{ engineDisplayName }}</strong></span>
+      <template v-else>
+      <button type="button" class="engine-choice" data-tier="master" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
+        @click="selectEngineOpponent('master')">
+        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_MASTER_AVATAR" alt=""></span>
+        <span><strong>{{ ENGINE_MASTER_NAME }}</strong></span>
         <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
       </button>
+      <button type="button" class="engine-choice training" data-tier="training" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
+        @click="selectEngineOpponent('training')">
+        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_TRAINING_AVATAR" alt=""></span>
+        <span><strong>{{ ENGINE_TRAINING_NAME }}</strong></span>
+        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
+      </button>
+      </template>
       <p v-if="error" class="connection-note error" role="alert">{{ error }}</p>
       <div class="dialog-actions">
         <button v-if="engineDialogSide && engineOn(engineDialogSide)" class="tool-button" type="button" :disabled="busy || connection !== 'online'"
@@ -670,6 +685,7 @@ defineExpose({ leaveForNavigation, openSeat });
 </template>
 
 <style scoped>
+.engine-seat-dialog .engine-choice + .engine-choice{margin-top:9px}
 .chinese-page{width:min(1180px,100%);margin:0 auto;padding:24px 0 54px;--chinese-red:#a64b3c;--chinese-black:#343e48;--chinese-line:#d8c7aa}.chinese-page-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:13px;border-bottom:1px solid #ded2c1}.chinese-page-nav .plain-button{font-size:15px;font-weight:600;color:#5b4d3e}.chinese-side-chip{padding:4px 10px;border:1px solid #d7c6ab;border-radius:999px;background:#fffaf0;color:#745e3f;font-size:10px;font-weight:700}.chinese-side-chip.red{color:var(--chinese-red);border-color:#d5a79e}.chinese-side-chip.black{color:var(--chinese-black);border-color:#afb5bb}.chinese-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:24px}.chinese-heading h1{margin:5px 0 0;font:700 42px/1.15 "Songti SC","SimSun",serif;letter-spacing:4px;color:#3c332a}.chinese-heading p{max-width:430px;margin:0 0 5px;color:#7e6e5b;font-size:12px;line-height:1.8;text-align:right}.chinese-entry-card,.chinese-waiting{padding:28px;border:1px solid var(--chinese-line);border-radius:18px;background:linear-gradient(150deg,#fffef9,#fbf5e9);box-shadow:0 18px 44px #59432310}.chinese-seat-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.chinese-seat-option{--side:#a64b3c;--soft:#faeee9;display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:11px;min-height:84px;padding:12px 14px;border:1px solid #d6c6b0;border-radius:12px;background:#fffdf8;color:#4f4438;text-align:left;transition:border-color .16s ease,background .16s ease,transform .16s ease,box-shadow .16s ease}.chinese-seat-option.black{--side:#343e48;--soft:#f0f2f3}.chinese-seat-option:hover:not(:disabled):not(.selected){border-color:var(--side);background:var(--soft);transform:translateY(-1px)}.chinese-seat-option.selected{border-color:var(--side);background:var(--soft);box-shadow:inset 0 0 0 1px var(--side)}.chinese-seat-option.occupied,.chinese-seat-option:disabled{opacity:.58;cursor:not-allowed}.chinese-seat-option:focus-visible,.chinese-entry-field input:focus-visible,.chinese-enter-button:focus-visible,.chinese-waiting-actions button:focus-visible{outline:2px solid #8c6d37;outline-offset:2px}.chinese-piece-preview,.chinese-player-seal{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--side,#a64b3c);border-radius:50%;background:#fffdf8;color:var(--side,#a64b3c);font:700 24px/1 "STKaiti","KaiTi",serif;box-shadow:inset 0 0 0 3px #fff8e8}.chinese-seat-option.selected .chinese-piece-preview{background:var(--side);color:#fff8e9;box-shadow:inset 0 0 0 2px #fff4df4d}.chinese-seat-option>span:nth-child(2){display:grid;gap:3px;min-width:0}.chinese-seat-option strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.25 "Songti SC","SimSun",serif}.chinese-seat-option small{color:#8b7b67;font-size:10px}.chinese-seat-option em{padding:3px 7px;border-radius:999px;background:#eee6da;color:#7c6c59;font-size:9px;font-style:normal;white-space:nowrap}.chinese-entry-field{display:grid;gap:7px;margin-top:18px;color:#615344;font-size:13px;font-weight:600}.chinese-entry-field input{height:46px;border:1px solid #d8cab5;border-radius:9px;background:#fffefb;padding:0 13px;color:#3f352b;font:500 15px/1 inherit;outline:none}.chinese-entry-field input:focus{border-color:#a78147;box-shadow:0 0 0 3px #a7814718}.chinese-account-name{margin-top:18px;padding:11px 13px;border:1px solid #e0d4c1;border-radius:9px;background:#f7f1e7;color:#776856;font-size:12px}.chinese-account-name strong{margin-left:5px;color:#4b3d2f}.chinese-enter-button{width:100%;height:48px;margin-top:18px;font-size:14px;font-weight:700;letter-spacing:.08em}.chinese-rules{margin-top:20px;padding-top:15px;border-top:1px solid #e1d6c5;color:#776857;font-size:12px;line-height:1.8}.chinese-rules summary,.chinese-live-rules summary{cursor:pointer;font-weight:600;color:#715b3c}.chinese-rules ul{margin:10px 0 0;padding-left:20px}.chinese-waiting-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.chinese-waiting-heading h2{margin:4px 0 0;font:700 26px/1.2 "Songti SC","SimSun",serif}.chinese-waiting-actions{display:grid;grid-template-columns:minmax(150px,240px) auto;justify-content:end;gap:10px;margin-top:20px}.chinese-waiting-actions button{min-height:44px}.chinese-waiting textarea{width:100%;margin-top:16px;padding:10px 12px;border:1px solid #d8cab5;border-radius:8px;background:#fffefb;color:#5a4c3d;font:500 12px/1.6 ui-monospace,Consolas,monospace;resize:none}.chinese-match-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.chinese-player-card{--side:#a64b3c;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid #ddd0bd;border-radius:11px;background:#fffdf8}.chinese-player-card.black{--side:#343e48}.chinese-player-card.active{border-color:var(--side);box-shadow:inset 3px 0 var(--side),0 7px 18px #5943230d}.chinese-player-seal{--side:inherit;flex:none;width:42px;height:42px;font-size:21px}.chinese-player-card.red .chinese-player-seal{color:var(--chinese-red);border-color:var(--chinese-red)}.chinese-player-card.black .chinese-player-seal{color:var(--chinese-black);border-color:var(--chinese-black)}.chinese-player-card>div{display:grid;gap:3px;min-width:0}.chinese-player-card strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 19px/1.2 "Songti SC","SimSun",serif}.chinese-player-card small{margin-left:auto;color:#8a7b68;font-size:10px}.chinese-player-card em{padding:3px 7px;border-radius:999px;background:#f0e7da;color:#765f3e;font-size:9px;font-style:normal;white-space:nowrap}.chinese-game-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:start;gap:20px}.chinese-board-column,.chinese-history{min-width:0}.chinese-board-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.chinese-board-heading h2{margin:0;font-size:21px;color:#3f352b}.chinese-board-heading span{padding:5px 10px;border:1px solid #d8cab5;border-radius:999px;background:#fffdf8;color:#847461;font-size:10px}.chinese-board-frame{max-width:680px;margin:0 auto}.chinese-piece{cursor:pointer;transition:transform .18s ease;outline-offset:1px}.chinese-piece-shadow{fill:#603f3270}.chinese-piece-face{stroke-width:1.6;filter:drop-shadow(0 2px 2px #0002)}.chinese-piece.red .chinese-piece-face{fill:#b6503e;stroke:#83392e}.chinese-piece.black .chinese-piece-face{fill:#343e48;stroke:#202b36}.chinese-piece-rim{fill:none;stroke:#fff3d9;stroke-width:.8;opacity:.52}.chinese-piece text{text-anchor:middle;dominant-baseline:central;fill:#fff6e3;font:27px "STKaiti","KaiTi","Songti SC",serif;pointer-events:none}.chinese-piece text.general{font-size:18px;font-weight:600}.chinese-selection-ring{fill:none;stroke:#fffaf0;stroke-width:3;opacity:0}.chinese-piece.selected .chinese-selection-ring{opacity:1;filter:drop-shadow(0 0 2px #805c28)}.chinese-target{cursor:pointer}.chinese-history{padding:16px;border:1px solid #ddd0bd;border-radius:12px;background:#fffdf8}.chinese-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px;color:#645647;font-size:12px}.chinese-history-heading span{color:#94846f;font-size:10px}.chinese-history .last-move-card{padding:14px}.chinese-history h3.red,.chinese-history strong.red{color:var(--chinese-red)}.chinese-history h3.black,.chinese-history strong.black{color:var(--chinese-black)}.chinese-history .move-list{margin-top:13px;max-height:420px;overflow:auto}.chinese-history .empty-history{display:block;padding:24px 8px;text-align:center;border:0}.chinese-live-rules{margin-top:16px;padding-top:13px;border-top:1px solid #e4d9ca;color:#7e705f;font-size:11px;line-height:1.7}.chinese-live-rules p{margin:8px 0 0}.chinese-page .result-banner{margin-top:12px}@media(max-width:860px){.chinese-game-layout{grid-template-columns:1fr}.chinese-history{margin-top:4px}.chinese-history .move-list{max-height:260px}}@media(max-width:640px){.chinese-page{padding-top:16px}.chinese-heading{display:block;margin-bottom:17px}.chinese-heading h1{font-size:34px;letter-spacing:3px}.chinese-heading p{margin-top:8px;text-align:left;font-size:11px}.chinese-entry-card,.chinese-waiting{padding:17px;border-radius:14px}.chinese-seat-picker{grid-template-columns:1fr}.chinese-seat-option{min-height:70px}.chinese-seat-option strong{font-size:16px}.chinese-waiting-heading{align-items:flex-start}.chinese-waiting-heading h2{font-size:22px}.chinese-waiting-actions{grid-template-columns:1fr 1fr}.chinese-waiting-actions button{width:100%}.chinese-match-top{gap:7px}.chinese-player-card{padding:9px 10px;gap:8px}.chinese-player-seal{width:35px;height:35px;font-size:18px}.chinese-player-card strong{font-size:14px}.chinese-player-card small{display:none}.chinese-player-card em{padding:2px 5px;font-size:8px}.chinese-board-heading h2{font-size:18px}.chinese-history{padding:13px}.board-tools{flex-wrap:wrap}.board-tools button{flex:1 1 auto}}
 .chinese-table-heading{margin-bottom:16px}.chinese-table-heading h1{font-size:36px}.chinese-game-layout{gap:18px}.chinese-board-column{display:grid;gap:10px}.chinese-board-column>.chinese-board-frame{max-width:660px}.chinese-table-seat{--seat-color:#a64b3c;display:flex;align-items:center;gap:12px;width:min(660px,100%);min-height:66px;margin:0 auto;padding:9px 13px;border:1px solid #d6c7b3;border-radius:12px;background:linear-gradient(145deg,#fffdf8,#f8f2e8);color:#4d4236;text-align:left;transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}.chinese-table-seat.black{--seat-color:#343e48}.chinese-table-seat.opponent-seat{margin-bottom:12px}.chinese-table-seat.self-seat{margin-top:2px}.chinese-table-seat.active{border-color:var(--seat-color);box-shadow:inset 3px 0 var(--seat-color),0 7px 18px #59432310}.chinese-table-seat.empty{border-style:dashed;background:#f3eee5;cursor:pointer}.chinese-table-seat.empty:hover:not(:disabled){border-color:#aa8a5a;background:#faf4e8;transform:translateY(-1px)}.chinese-table-seat:disabled{cursor:default}.chinese-table-seat.self{border-color:color-mix(in srgb,var(--seat-color) 55%,#d6c7b3)}.chinese-seat-avatar{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--seat-color);border-radius:50%;background:var(--seat-color);color:#fff8e8;font:700 23px/1 "STKaiti","KaiTi",serif;box-shadow:inset 0 0 0 3px #fff4df4d}.chinese-seat-avatar.placeholder{border-color:#c8bbab;background:#e7e1d7;color:#9c9080;box-shadow:none}.chinese-seat-copy{display:grid;gap:2px;min-width:0;flex:1}.chinese-seat-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.3 "Songti SC","SimSun",serif}.chinese-seat-copy small{color:#8c7d6a;font-size:10px}.chinese-table-seat>em{padding:3px 8px;border-radius:999px;background:#eee6da;color:#786a58;font-size:9px;font-style:normal;white-space:nowrap}.chinese-table-seat.ready>em{background:#e4efe4;color:#39704b}.chinese-board-heading>div{display:grid;gap:3px}.chinese-board-heading small{color:#9b6f44;font-size:10px}.chinese-invite-text{width:min(660px,100%);margin:0 auto;padding:9px 11px;border:1px solid #d8cab5;border-radius:8px;background:#fffefb;color:#625444;font:500 11px/1.55 ui-monospace,Consolas,monospace;resize:none}.chinese-status-card{display:grid;gap:5px;margin-bottom:15px;padding:12px 13px;border:1px solid #ddd0bd;border-radius:10px;background:linear-gradient(145deg,#fffdf8,#f7f0e4)}.chinese-status-card strong{font:700 17px/1.35 "Songti SC","SimSun",serif;color:#4a3e32}.chinese-status-card p{margin:0;color:#847561;font-size:10px;line-height:1.65}.chinese-inline-history{border:0;background:transparent;padding:0}.chinese-seat-dialog{width:min(380px,calc(100vw - 32px));padding:24px}.chinese-seat-dialog form{display:grid;gap:16px}.chinese-seat-dialog h2{font:700 24px "Songti SC","SimSun",serif}.chinese-seat-dialog label{display:grid;gap:7px;color:#615344;font-size:12px;font-weight:600}.chinese-seat-dialog input{height:46px;border:1px solid #d8cab5;border-radius:9px;background:#fffefb;padding:0 13px;color:#3f352b;font:500 15px/1 inherit;outline:none}.chinese-seat-dialog input:focus{border-color:#a78147;box-shadow:0 0 0 3px #a7814718}.chinese-seat-dialog .connection-note{margin:0!important}@media(max-width:860px){.chinese-game-layout{grid-template-columns:1fr}.chinese-table-aside{display:grid;gap:12px}.chinese-inline-history{display:block}}@media(max-width:640px){.chinese-table-heading h1{font-size:32px}.chinese-table-seat{min-height:60px;padding:8px 10px;gap:9px}.chinese-seat-avatar{width:38px;height:38px;font-size:20px}.chinese-seat-copy strong{font-size:15px}.chinese-table-seat>em{font-size:8px}.chinese-menu .chinese-table-actions{display:grid;grid-template-columns:1fr 1fr}.chinese-board-column>.chinese-board-frame{order:2}.chinese-board-column>.chinese-table-seat{margin-top:0}.chinese-board-heading h2{font-size:18px}.chinese-invite-text{font-size:10px}}
 .chinese-board-column>.chinese-board-frame{order:0}

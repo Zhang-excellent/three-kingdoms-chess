@@ -6,15 +6,18 @@ import { createOnlineServer } from '../server/create-server.ts';
 import { PikafishError } from '../server/pikafish-engine.ts';
 import type { ChineseEngineClient, ChineseEngineRequest } from '../server/pikafish-engine.ts';
 import { CHINESE_CHESS_SESSION_KEY } from '../src/chinese-chess.ts';
+import type { ChineseEngineTier } from '../src/chinese-chess.ts';
 
 class PendingEngine implements ChineseEngineClient {
   readonly configured = true;
+  readonly tiers: Array<ChineseEngineTier | undefined> = [];
   private pending: Array<{
     resolve: (move: string | null) => void;
     reject: (error: Error) => void;
     request: ChineseEngineRequest;
   }> = [];
-  bestMove(request: ChineseEngineRequest): Promise<string | null> {
+  bestMove(request: ChineseEngineRequest, tier?: ChineseEngineTier): Promise<string | null> {
+    this.tiers.push(tier);
     return new Promise((resolve, reject) => this.pending.push({ resolve, reject, request }));
   }
   resolve(move: string | null): void { this.pending.shift()?.resolve(move); }
@@ -75,7 +78,7 @@ test('Pikafish engine seat can switch back, play black, report failure and retry
 
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
-  await wrapper.get('.engine-choice').trigger('click');
+  await wrapper.get('.engine-choice[data-tier="master"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师'), 'engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/huang-yaoshi.png');
   await wrapper.get('.opponent-seat').trigger('click');
@@ -84,7 +87,7 @@ test('Pikafish engine seat can switch back, play black, report failure and retry
   assert.match(wrapper.get('.game-board-waiting-card').text(), /邀请好友/);
 
   await wrapper.get('.opponent-seat').trigger('click');
-  await wrapper.get('.engine-choice').trigger('click');
+  await wrapper.get('.engine-choice[data-tier="master"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师'), 'engine did not sit again');
   await wrapper.findAll('button').find(button => button.text() === '开始')!.trigger('click');
   await waitUntil(() => wrapper.get('.chinese-board-heading').text().includes('东邪-黄药师思考中'), 'thinking state did not render');
@@ -109,6 +112,28 @@ test('Pikafish engine seat can switch back, play black, report failure and retry
   assert.equal(wrapper.findAll('.move-list li').length, 3);
 });
 
+test('training opponent can be selected and renders its own name and avatar', async t => {
+  localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
+  const wrapper = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
+  t.after(async () => {
+    await (wrapper.vm as unknown as { leaveForNavigation: () => Promise<void> }).leaveForNavigation();
+    wrapper.unmount();
+  });
+  await waitUntil(() => wrapper.get('.chinese-page').attributes('data-connection') === 'online', 'page did not connect');
+  await enterGuestSeat(wrapper, '.game-table-seat.black', '陪练测试');
+  await wrapper.get('.opponent-seat').trigger('click');
+  await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
+  assert.equal(wrapper.findAll('.engine-choice').length, 2);
+  await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
+  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.svg');
+  assert.equal(wrapper.get('.opponent-seat').text().includes('软件对手'), false);
+  await wrapper.get('.opponent-seat').trigger('click');
+  await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine management did not open');
+  assert.match(wrapper.get('.engine-current').text(), /长春子-丘处机/);
+  await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '取消')!.trigger('click');
+});
+
 test('Pikafish can take black while the human stays red and reply to a human move', async t => {
   localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
   const wrapper = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
@@ -119,7 +144,7 @@ test('Pikafish can take black while the human stays red and reply to a human mov
   await waitUntil(() => wrapper.get('.chinese-page').attributes('data-connection') === 'online', 'red page did not connect');
   await enterGuestSeat(wrapper, '.game-table-seat.red', '人机红方');
   await wrapper.get('.opponent-seat').trigger('click');
-  await wrapper.get('.engine-choice').trigger('click');
+  await wrapper.get('.engine-choice[data-tier="master"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师'), 'black engine did not sit');
   await wrapper.findAll('button').find(button => button.text() === '开始')!.trigger('click');
   await waitUntil(() => wrapper.find('.game-board-waiting-card').exists() === false

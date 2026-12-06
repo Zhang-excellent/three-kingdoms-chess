@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { ChineseEngineTier } from '../src/chinese-chess.ts';
 
 export type PikafishErrorCode = 'UNAVAILABLE' | 'BUSY' | 'TIMEOUT' | 'PROTOCOL' | 'CANCELLED';
 
@@ -21,7 +22,7 @@ export interface ChineseEngineRequest {
 
 export interface ChineseEngineClient {
   readonly configured: boolean;
-  bestMove(request: ChineseEngineRequest): Promise<string | null>;
+  bestMove(request: ChineseEngineRequest, tier?: ChineseEngineTier): Promise<string | null>;
   dispose(): void;
 }
 
@@ -33,6 +34,8 @@ export interface PikafishConfig {
   threads: number;
   hashMb: number;
   moveTimeMs: number;
+  trainingDepth: number;
+  trainingMultiPv: number;
   searchTimeoutMs: number;
   startupTimeoutMs: number;
   maxQueue: number;
@@ -57,6 +60,8 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     threads: boundedInteger(env.PIKAFISH_THREADS, 1, 1, 4),
     hashMb: boundedInteger(env.PIKAFISH_HASH_MB, 64, 16, 1024),
     moveTimeMs: boundedInteger(env.PIKAFISH_MOVE_TIME_MS, 800, 100, 10_000),
+    trainingDepth: boundedInteger(env.PIKAFISH_TRAINING_DEPTH, 8, 1, 30),
+    trainingMultiPv: boundedInteger(env.PIKAFISH_TRAINING_MULTIPV, 3, 1, 5),
     searchTimeoutMs: boundedInteger(env.PIKAFISH_SEARCH_TIMEOUT_MS, 6_000, 200, 30_000),
     startupTimeoutMs: boundedInteger(env.PIKAFISH_STARTUP_TIMEOUT_MS, 8_000, 1_000, 30_000),
     maxQueue: boundedInteger(env.PIKAFISH_MAX_QUEUE, 2, 0, 8),
@@ -71,6 +76,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private options = new Set<string>();
   private stdoutTail = '';
   private stderrTail = '';
+  private candidates = new Map<number, string>();
   private queueSize = 0;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -87,14 +93,14 @@ export class PikafishEngineClient implements ChineseEngineClient {
       && (!this.config.evalFile || existsSync(this.config.evalFile));
   }
 
-  async bestMove(request: ChineseEngineRequest): Promise<string | null> {
+  async bestMove(request: ChineseEngineRequest, tier: ChineseEngineTier = 'master'): Promise<string | null> {
     if (!this.configured)
       throw new PikafishError('UNAVAILABLE', 'Pikafish executable or evaluation file is not configured.');
     if (this.queueSize >= this.config.maxQueue + 1)
       throw new PikafishError('BUSY', 'Pikafish queue is full.');
 
     this.queueSize++;
-    const operation = this.tail.then(() => this.search(request));
+    const operation = this.tail.then(() => this.search(request, tier));
     this.tail = operation.then(() => undefined, () => undefined);
     try {
       return await operation;
@@ -112,7 +118,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
     this.resetProcess(new PikafishError('CANCELLED', 'Pikafish engine was disposed.'));
   }
 
-  private async search(request: ChineseEngineRequest): Promise<string | null> {
+  private async search(request: ChineseEngineRequest, tier: ChineseEngineTier): Promise<string | null> {
     try {
       await this.ensureStarted();
     } catch (error) {
@@ -121,8 +127,13 @@ export class PikafishEngineClient implements ChineseEngineClient {
     }
     const child = this.child;
     if (!child) throw new PikafishError('UNAVAILABLE', 'Pikafish process is not running.');
+    this.candidates.clear();
     this.writeLine(`position fen ${request.initialFen}${request.moves.length ? ` moves ${request.moves.join(' ')}` : ''}`);
-    this.writeLine(`go movetime ${this.config.moveTimeMs}`);
+    if (this.options.has('multipv'))
+      this.writeLine(`setoption name MultiPV value ${tier === 'training' ? this.config.trainingMultiPv : 1}`);
+    this.writeLine(tier === 'training'
+      ? `go depth ${this.config.trainingDepth}`
+      : `go movetime ${this.config.moveTimeMs}`);
     try {
       const line = await this.waitFor(
         value => value.startsWith('bestmove '),
@@ -130,11 +141,21 @@ export class PikafishEngineClient implements ChineseEngineClient {
         'Pikafish search timed out.',
       );
       const bestMove = line.trim().split(/\s+/)[1] ?? '(none)';
-      return bestMove === '(none)' || bestMove === '0000' ? null : bestMove;
+      if (bestMove === '(none)' || bestMove === '0000') return null;
+      return tier === 'training' ? this.chooseTrainingMove(bestMove) : bestMove;
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed.'));
       throw error;
     }
+  }
+
+  private chooseTrainingMove(bestMove: string): string {
+    const candidates = Array.from(this.candidates.entries())
+      .sort(([left], [right]) => left - right)
+      .slice(0, this.config.trainingMultiPv)
+      .map(([, move]) => move);
+    if (!candidates.length) return bestMove;
+    return candidates[Math.floor(Math.random() * candidates.length)] ?? bestMove;
   }
 
   private async ensureStarted(): Promise<void> {
@@ -225,6 +246,11 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private onLine(line: string): void {
     const option = /^option name (.+?) type /i.exec(line);
     if (option) this.options.add(option[1].trim().toLowerCase());
+    if (line.startsWith('info ')) {
+      const multipv = /\bmultipv (\d+)\b/.exec(line);
+      const pv = /\bpv (\S+)/.exec(line);
+      if (multipv && pv) this.candidates.set(Number(multipv[1]), pv[1]);
+    }
     const waiterIndex = this.waiters.findIndex(waiter => waiter.predicate(line));
     if (waiterIndex < 0) return;
     const [waiter] = this.waiters.splice(waiterIndex, 1);

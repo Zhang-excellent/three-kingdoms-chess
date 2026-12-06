@@ -4,18 +4,21 @@ import { ChineseChessService } from '../server/chinese-chess-service.ts';
 import { PikafishError } from '../server/pikafish-engine.ts';
 import type { ChineseEngineClient, ChineseEngineRequest } from '../server/pikafish-engine.ts';
 import type { ArchivedChineseGameRecord } from '../src/chinese-game-history.ts';
+import type { ChineseEngineTier } from '../src/chinese-chess.ts';
 
 class FakeEngine implements ChineseEngineClient {
   readonly configured = true;
   readonly requests: ChineseEngineRequest[] = [];
+  readonly tiers: Array<ChineseEngineTier | undefined> = [];
   private responses: Array<string | null | Error> = [];
 
   reply(...responses: Array<string | null | Error>): void {
     this.responses.push(...responses);
   }
 
-  async bestMove(request: ChineseEngineRequest): Promise<string | null> {
+  async bestMove(request: ChineseEngineRequest, tier?: ChineseEngineTier): Promise<string | null> {
     this.requests.push(structuredClone(request));
+    this.tiers.push(tier);
     const response = this.responses.shift();
     if (response instanceof Error) throw response;
     return response === undefined ? null : response;
@@ -249,6 +252,7 @@ test('Chinese chess engine seat claims atomically and can switch back before pla
     assert.equal(selected.ok, true);
     if (!selected.ack.ok) return;
     assert.equal(selected.ack.data.state.engineSide, 'black');
+    assert.equal(selected.ack.data.state.engineTier, 'master');
     assert.equal(selected.ack.data.state.engineThinking, false);
 
     const competing = service.join('真人黑', 'black', 'other-human');
@@ -262,6 +266,34 @@ test('Chinese chess engine seat claims atomically and can switch back before pla
     if (!removed.ack.ok) return;
     assert.equal(removed.ack.data.state.engineSide, null);
     assert.equal(service.join('真人黑', 'black', 'other-human').ok, true);
+  } finally { service.dispose(); }
+});
+
+test('training tier is fixed for the game and passed to the engine', async () => {
+  const engine = new FakeEngine();
+  engine.reply('h2e2');
+  const service = new ChineseChessService(() => undefined, 60_000, Date.now, engine);
+  try {
+    const human = service.join('Training Human', 'black', 'training-human');
+    if (!human.ok || !human.ack.ok) assert.fail('human join failed');
+    const selected = service.selectEngine(human.ack.data.reconnectToken, 'red', 'training-human', 'training');
+    assert.equal(selected.ok, true);
+    if (!selected.ack.ok) return;
+    assert.equal(selected.ack.data.state.engineSide, 'red');
+    assert.equal(selected.ack.data.state.engineTier, 'training');
+
+    const started = service.setReady(human.ack.data.reconnectToken, true, 'training-human');
+    assert.equal(started.ok, true);
+    await waitUntil(() => {
+      const state = service.inspect();
+      return state.ok && state.data.game?.history.length === 1;
+    }, 'training engine did not move');
+    assert.equal(engine.tiers[0], 'training');
+
+    const late = service.selectEngine(human.ack.data.reconnectToken, 'black', 'training-human', 'master');
+    assert.equal(late.ok, false);
+    if (late.ack.ok) return;
+    assert.equal(late.ack.code, 'GAME_STARTED');
   } finally { service.dispose(); }
 });
 

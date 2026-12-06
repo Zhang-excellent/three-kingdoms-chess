@@ -3,6 +3,7 @@ export const CHINESE_CHESS_GAME_ID = 'chinese-chess';
 export const CHINESE_CHESS_SESSION_KEY = 'three-kingdoms-chess:chinese-chess-session-v1';
 
 export type ChineseSide = 'red' | 'black';
+export type ChineseEngineTier = 'master' | 'training';
 export type ChineseKind = 'king' | 'advisor' | 'elephant' | 'horse' | 'rook' | 'cannon' | 'pawn';
 export type ChinesePhase = 'lobby' | 'playing' | 'finished';
 export type ChineseEndReason = 'checkmate' | 'stalemate' | 'resignation' | 'draw' | null;
@@ -61,6 +62,7 @@ export interface ChineseState {
   drawOfferBy: ChineseSide | null;
   selfId: string | null;
   engineSide: ChineseSide | null;
+  engineTier: ChineseEngineTier | null;
   engineThinking: boolean;
   engineError: string | null;
 }

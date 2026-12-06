@@ -610,11 +610,11 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         if (result.changed) for (const item of chinese.views()) io.to(item.socketId).emit('chinese:state', item.state);
       } catch { chineseInternalError(done); }
     });
-    socket.on('chinese:engine-select', (payload: { reconnectToken?: unknown; side?: unknown }, done: (ack: ChineseAck<{ state: ChineseState }>) => void) => {
+    socket.on('chinese:engine-select', (payload: { reconnectToken?: unknown; side?: unknown; tier?: unknown }, done: (ack: ChineseAck<{ state: ChineseState }>) => void) => {
       if (typeof done !== 'function') return;
       try {
         currentUser();
-        const result = chinese.selectEngine(payload?.reconnectToken, payload?.side, socket.id);
+        const result = chinese.selectEngine(payload?.reconnectToken, payload?.side, socket.id, payload?.tier);
         done(result.ack);
         if (result.changed) for (const item of chinese.views()) io.to(item.socketId).emit('chinese:state', item.state);
       } catch { chineseInternalError(done); }

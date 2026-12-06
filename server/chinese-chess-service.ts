@@ -17,6 +17,7 @@ import {
 } from '../src/chinese-chess-uci.ts';
 import type {
   ChineseAck,
+  ChineseEngineTier,
   ChineseGame,
   ChineseMoveIntent,
   ChinesePhase,
@@ -90,6 +91,7 @@ export class ChineseChessService {
   private gamePersisted = false;
   private drawOfferBy: ChineseSide | null = null;
   private engineSide: ChineseSide | null = null;
+  private engineTier: ChineseEngineTier = 'master';
   private engineThinking = false;
   private engineError: string | null = null;
   private engineGeneration = 0;
@@ -193,21 +195,26 @@ export class ChineseChessService {
     return this.stateResult(found.player);
   }
 
-  selectEngine(tokenValue: unknown, sideValue: unknown, socketId: string): ActionResult<{ state: ChineseState }> {
+  selectEngine(tokenValue: unknown, sideValue: unknown, socketId: string, tierValue?: unknown): ActionResult<{ state: ChineseState }> {
     const found = this.findActivePlayer(tokenValue, socketId);
     if (!found.ok) return found;
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换对手。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择要切换的席位。', found.player);
-    if (sideValue === found.player.side) return this.fail('INVALID_SIDE', '不能把东邪-黄药师放在自己的席位。', found.player);
+    if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training')
+      return this.fail('INVALID_TIER', '请选择正确的难度。', found.player);
+    const tier: ChineseEngineTier = tierValue === 'training' ? 'training' : 'master';
+    const tierName = tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    if (sideValue === found.player.side) return this.fail('INVALID_SIDE', `不能把${tierName}放在自己的席位。`, found.player);
     if (!this.engine?.configured)
-      return this.fail('ENGINE_UNAVAILABLE', '东邪-黄药师暂不可用。', found.player);
+      return this.fail('ENGINE_UNAVAILABLE', `${tierName}暂不可用。`, found.player);
     if (this.players.length >= 2)
       return this.fail('ROOM_FULL', '对手席位已经有真人玩家。', found.player);
     if (this.players.some(player => player.side === sideValue))
       return this.fail('SIDE_TAKEN', '这个席位已经有真人玩家。', found.player);
     if (this.engineSide && this.engineSide !== sideValue)
-      return this.fail('ENGINE_SEATED', '东邪-黄药师已经在另一个席位。', found.player);
+      return this.fail('ENGINE_SEATED', `${tierName}已经在另一个席位。`, found.player);
     this.engineSide = sideValue;
+    this.engineTier = tier;
     this.engineThinking = false;
     this.engineError = null;
     found.player.ready = false;
@@ -221,6 +228,7 @@ export class ChineseChessService {
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切回等待棋友。', found.player);
     if (!this.engineSide) return this.fail('ENGINE_NOT_SEATED', '当前没有可选对手。', found.player);
     this.engineSide = null;
+    this.engineTier = 'master';
     this.engineThinking = false;
     this.engineError = null;
     found.player.ready = false;
@@ -232,8 +240,8 @@ export class ChineseChessService {
     const found = this.findActivePlayer(tokenValue, socketId);
     if (!found.ok) return found;
     if (this.phase !== 'playing' || !this.game || !this.engineSide || this.game.turn !== this.engineSide)
-      return this.fail('ENGINE_NOT_THINKING', '现在不需要东邪-黄药师计算。', found.player);
-    if (this.engineThinking) return this.fail('ENGINE_BUSY', '东邪-黄药师正在思考。', found.player);
+      return this.fail('ENGINE_NOT_THINKING', `现在不需要${this.engineLabel()}计算。`, found.player);
+    if (this.engineThinking) return this.fail('ENGINE_BUSY', `${this.engineLabel()}正在思考。`, found.player);
     this.engineError = null;
     this.beginEngineTurn();
     return this.stateResult(found.player);
@@ -458,7 +466,7 @@ export class ChineseChessService {
     this.engineThinking = true;
     this.engineError = null;
     this.version++;
-    void this.engine.bestMove({ initialFen, moves }).then(bestMove => {
+    void this.engine.bestMove({ initialFen, moves }, this.engineTier).then(bestMove => {
       if (generation !== this.engineGeneration || !this.game || this.gameToken !== gameToken
         || this.phase !== 'playing' || this.game.turn !== engineSide
         || this.game.history.length !== expectedHistoryLength) return;
@@ -503,11 +511,16 @@ export class ChineseChessService {
     }).catch(error => this.failEngineTurn(generation, error));
   }
 
+  private engineLabel(): string {
+    return this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+  }
+
   private failEngineTurn(generation: number, error: unknown): void {
     if (generation !== this.engineGeneration) return;
     const code = error instanceof PikafishError ? error.code : 'PROTOCOL';
+    const name = this.engineLabel();
     this.engineThinking = false;
-    this.engineError = code === 'BUSY' ? '东邪-黄药师繁忙' : '东邪-黄药师暂不可用';
+    this.engineError = code === 'BUSY' ? `${name}繁忙` : `${name}暂不可用`;
     this.version++;
     console.error(`[Chinese engine] ${code}: ${error instanceof Error ? error.message : String(error)}`);
     this.onChanged(this);
@@ -584,6 +597,7 @@ export class ChineseChessService {
       drawOfferBy: this.drawOfferBy,
       selfId: self?.id ?? null,
       engineSide: this.engineSide,
+      engineTier: this.engineSide ? this.engineTier : null,
       engineThinking: this.engineThinking,
       engineError: this.engineError,
     };
