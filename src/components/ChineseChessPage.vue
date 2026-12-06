@@ -41,7 +41,7 @@ const ENGINE_BEGINNER_NAME = '尹志平';
 const ENGINE_NOVICE_NAME = '郭啸天';
 const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
 const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.png';
-const ENGINE_BEGINNER_AVATAR = 'images/guo-xiaotian.png';
+const ENGINE_BEGINNER_AVATAR = 'images/yin-zhiping.png';
 const ENGINE_NOVICE_AVATAR = 'images/guo-xiaotian-weak.png';
 
 interface SavedSession { reconnectToken: string; playerId: string }

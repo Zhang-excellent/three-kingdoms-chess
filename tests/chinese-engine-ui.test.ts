@@ -137,7 +137,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not reopen');
   await wrapper.get('.engine-choice[data-tier="beginner"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('尹志平'), 'beginner engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/guo-xiaotian.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/yin-zhiping.png');
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'beginner engine management did not open');
   await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '切回等待棋友')!.trigger('click');
