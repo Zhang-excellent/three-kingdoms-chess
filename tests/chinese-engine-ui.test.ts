@@ -126,7 +126,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   assert.equal(wrapper.findAll('.engine-choice').length, 2);
   await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.svg');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png');
   assert.equal(wrapper.get('.opponent-seat').text().includes('软件对手'), false);
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine management did not open');

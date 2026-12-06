@@ -38,7 +38,7 @@ const guestAvatar = 'images/guest-avatar.svg';
 const ENGINE_MASTER_NAME = '东邪-黄药师';
 const ENGINE_TRAINING_NAME = '长春子-丘处机';
 const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
-const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.svg';
+const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.png';
 
 interface SavedSession { reconnectToken: string; playerId: string }
 
