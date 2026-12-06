@@ -48,6 +48,9 @@ export interface PikafishConfig {
   beginnerDepth: number;
   beginnerMultiPv: number;
   beginnerMaxLossCp: number;
+  noviceDepth: number;
+  noviceMultiPv: number;
+  noviceMaxLossCp: number;
   searchTimeoutMs: number;
   startupTimeoutMs: number;
   maxQueue: number;
@@ -78,6 +81,9 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     beginnerDepth: boundedInteger(env.PIKAFISH_BEGINNER_DEPTH, 8, 1, 30),
     beginnerMultiPv: boundedInteger(env.PIKAFISH_BEGINNER_MULTIPV, 3, 1, 5),
     beginnerMaxLossCp: boundedInteger(env.PIKAFISH_BEGINNER_MAX_LOSS_CP, 300, 0, 500),
+    noviceDepth: boundedInteger(env.PIKAFISH_NOVICE_DEPTH, 5, 1, 30),
+    noviceMultiPv: boundedInteger(env.PIKAFISH_NOVICE_MULTIPV, 4, 1, 5),
+    noviceMaxLossCp: boundedInteger(env.PIKAFISH_NOVICE_MAX_LOSS_CP, 500, 0, 800),
     searchTimeoutMs: boundedInteger(env.PIKAFISH_SEARCH_TIMEOUT_MS, 6_000, 200, 30_000),
     startupTimeoutMs: boundedInteger(env.PIKAFISH_STARTUP_TIMEOUT_MS, 8_000, 1_000, 30_000),
     maxQueue: boundedInteger(env.PIKAFISH_MAX_QUEUE, 2, 0, 8),
@@ -188,8 +194,11 @@ export class PikafishEngineClient implements ChineseEngineClient {
     const child = this.child;
     if (!child) throw new PikafishError('UNAVAILABLE', 'Pikafish process is not running.');
     const randomTier = tier !== 'master';
-    const depth = tier === 'beginner' ? this.config.beginnerDepth : this.config.trainingDepth;
-    const multiPv = tier === 'beginner' ? this.config.beginnerMultiPv : this.config.trainingMultiPv;
+    const novice = tier === 'novice';
+    const depth = novice ? this.config.noviceDepth
+      : tier === 'beginner' ? this.config.beginnerDepth : this.config.trainingDepth;
+    const multiPv = novice ? this.config.noviceMultiPv
+      : tier === 'beginner' ? this.config.beginnerMultiPv : this.config.trainingMultiPv;
     this.candidates.clear();
     this.writeLine(`position fen ${request.initialFen}${request.moves.length ? ` moves ${request.moves.join(' ')}` : ''}`);
     if (this.options.has('multipv'))
@@ -214,22 +223,26 @@ export class PikafishEngineClient implements ChineseEngineClient {
 
   private chooseRandomMove(bestMove: string, request: ChineseEngineRequest, tier: ChineseEngineTier): string {
     if (request.randomize === false) return bestMove;
+    const novice = tier === 'novice';
     const beginner = tier === 'beginner';
+    const multiPv = novice ? this.config.noviceMultiPv
+      : beginner ? this.config.beginnerMultiPv : this.config.trainingMultiPv;
     const candidates = Array.from(this.candidates.entries())
       .sort(([left], [right]) => left - right)
-      .slice(0, beginner ? this.config.beginnerMultiPv : this.config.trainingMultiPv)
+      .slice(0, multiPv)
       .map(([, candidate]) => candidate);
     const best = candidates[0];
     if (!best || best.mate !== null || best.cp === null) return bestMove;
 
-    const maxLossCp = beginner ? this.config.beginnerMaxLossCp : this.config.trainingMaxLossCp;
+    const maxLossCp = novice ? this.config.noviceMaxLossCp
+      : beginner ? this.config.beginnerMaxLossCp : this.config.trainingMaxLossCp;
     const eligible = candidates.filter(candidate =>
       candidate.mate === null
       && candidate.cp !== null
       && best.cp! - candidate.cp <= maxLossCp);
     if (eligible.length < 2) return bestMove;
 
-    const weights = beginner ? [1, 1, 1] : [3, 1, 1];
+    const weights = novice || beginner ? [1, 1, 1, 1] : [3, 1, 1];
     const total = eligible.reduce((sum, _, index) => sum + (weights[index] ?? 1), 0);
     let roll = Math.random() * total;
     for (let index = 0; index < eligible.length; index += 1) {

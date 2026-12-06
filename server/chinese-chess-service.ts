@@ -203,10 +203,13 @@ export class ChineseChessService {
     if (!found.ok) return found;
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换对手。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择要切换的席位。', found.player);
-    if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training' && tierValue !== 'beginner')
+    if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training'
+      && tierValue !== 'beginner' && tierValue !== 'novice')
       return this.fail('INVALID_TIER', '请选择正确的难度。', found.player);
-    const tier: ChineseEngineTier = tierValue === 'training' ? 'training' : tierValue === 'beginner' ? 'beginner' : 'master';
-    const tierName = tier === 'beginner' ? '尹志平' : tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    const tier: ChineseEngineTier = tierValue === 'training' ? 'training'
+      : tierValue === 'beginner' ? 'beginner' : tierValue === 'novice' ? 'novice' : 'master';
+    const tierName = tier === 'novice' ? '郭啸天'
+      : tier === 'beginner' ? '尹志平' : tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
     if (sideValue === found.player.side) return this.fail('INVALID_SIDE', `不能把${tierName}放在自己的席位。`, found.player);
     if (!this.engine?.configured)
       return this.fail('ENGINE_UNAVAILABLE', `${tierName}暂不可用。`, found.player);
@@ -563,8 +566,9 @@ export class ChineseChessService {
   }
 
   private engineLabel(): string {
-    return this.engineTier === 'beginner' ? '尹志平'
-      : this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    return this.engineTier === 'novice' ? '郭啸天'
+      : this.engineTier === 'beginner' ? '尹志平'
+        : this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
   }
 
   private failEngineTurn(generation: number, error: unknown): void {

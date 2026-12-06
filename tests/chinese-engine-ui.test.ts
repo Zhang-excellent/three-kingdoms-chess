@@ -123,7 +123,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await enterGuestSeat(wrapper, '.game-table-seat.black', '陪练测试');
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
-  assert.equal(wrapper.findAll('.engine-choice').length, 3);
+  assert.equal(wrapper.findAll('.engine-choice').length, 4);
   await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png');
@@ -138,6 +138,15 @@ test('training opponent can be selected and renders its own name and avatar', as
   await wrapper.get('.engine-choice[data-tier="beginner"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('尹志平'), 'beginner engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/guo-xiaotian.png');
+  await wrapper.get('.opponent-seat').trigger('click');
+  await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'beginner engine management did not open');
+  await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '切回等待棋友')!.trigger('click');
+  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('等待棋友'), 'beginner engine did not switch back');
+  await wrapper.get('.opponent-seat').trigger('click');
+  await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not reopen for novice');
+  await wrapper.get('.engine-choice[data-tier="novice"]').trigger('click');
+  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('郭啸天'), 'novice engine seat did not render');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/guo-xiaotian-weak.png');
 });
 
 test('Pikafish can take black while the human stays red and reply to a human move', async t => {
