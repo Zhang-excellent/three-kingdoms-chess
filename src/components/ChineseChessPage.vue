@@ -55,6 +55,8 @@ const state = ref<ChineseState | null>(null);
 const inspected = ref<ChineseState | null>(null);
 const connection = ref<'offline' | 'connecting' | 'online'>('offline');
 const busy = ref(false), error = ref(''), notice = ref('');
+const boardNotice = ref('');
+let boardNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 const guestName = ref(''), pendingSide = ref<ChineseSide | null>(null);
 const selectedId = ref<string | null>(null), flipped = ref(false);
 const inviteVisible = ref(false), inviteText = ref('');
@@ -110,6 +112,13 @@ const resultText = computed(() => {
   if (game.value.endReason === 'checkmate') return '将死对手，胜局已定。';
   if (game.value.endReason === 'stalemate') return '对方无子可走，胜局已定。';
   return '对方认输，胜局已定。';
+});
+
+const resultTitle = computed(() => {
+  if (game.value.status !== 'finished') return '';
+  if (game.value.endReason === 'draw') return '和棋';
+  if (!mySide.value) return game.value.winner ? `${chineseSideName(game.value.winner)}获胜` : '对局结束';
+  return game.value.winner === mySide.value ? '你获胜' : '你失败';
 });
 
 const px = (x: number) => 50 + x * 55;
@@ -440,6 +449,15 @@ async function returnToTable(): Promise<void> {
   menuOpen.value = false;
 }
 
+function showBoardNotice(message: string) {
+  boardNotice.value = message;
+  if (boardNoticeTimer) clearTimeout(boardNoticeTimer);
+  boardNoticeTimer = setTimeout(() => {
+    boardNotice.value = '';
+    boardNoticeTimer = null;
+  }, 2600);
+}
+
 async function requestDraw() {
   if (!session.value || busy.value) return;
   menuOpen.value = false;
@@ -450,10 +468,12 @@ async function requestDraw() {
       engineGame ? 'chinese:engine-draw-offer' : 'chinese:draw-offer',
       { reconnectToken: session.value.reconnectToken },
     );
-    if (!ack.ok) error.value = ack.error;
-    else {
+    if (!ack.ok) {
+      if (engineGame) showBoardNotice(ack.error);
+      else error.value = ack.error;
+    } else {
       acceptState(ack.data.state);
-      notice.value = engineGame ? '软件同意和棋。' : '已提出和棋申请。';
+      if (!engineGame) notice.value = '已提出和棋申请。';
     }
   } finally { busy.value = false; }
 }
@@ -539,6 +559,7 @@ watch([() => props.accountName, () => props.accountAvatar], ([name], [previousNa
 
 onMounted(openSocket);
 onBeforeUnmount(() => {
+  if (boardNoticeTimer) clearTimeout(boardNoticeTimer);
   socket?.removeAllListeners();
   socket?.disconnect();
   socket = null;
@@ -579,7 +600,7 @@ defineExpose({ leaveForNavigation, openSeat });
           <div v-else class="game-action-menu">
             <button class="game-action-menu-toggle" type="button" :aria-expanded="menuOpen" aria-label="打开对局菜单" @click="menuOpen = !menuOpen">‹</button>
             <div v-if="menuOpen" class="game-action-menu-list">
-              <button type="button" :disabled="roomState?.phase !== 'playing' || !!drawOfferBy" @click="requestDraw">提和</button>
+              <button type="button" :disabled="roomState?.phase !== 'playing'" @click="requestDraw">提和</button>
               <button type="button" :disabled="roomState?.phase !== 'playing'" @click="menuOpen = false; resignDialog?.showModal()">认输</button>
               <button type="button" :disabled="busy" @click="menuOpen = false; requestLeave()">离开</button>
             </div>
@@ -608,6 +629,15 @@ defineExpose({ leaveForNavigation, openSeat });
               <button v-if="!engineSide" class="tool-button" type="button" @click="copyInvite">邀请好友</button>
             </div>
           </div>
+          <div v-if="boardNotice" class="board-center-notice" role="status" aria-live="polite">{{ boardNotice }}</div>
+          <div v-if="roomState?.phase === 'finished'" class="board-result-overlay">
+            <div class="board-result-card">
+              <span class="eyebrow">对局结束</span>
+              <strong>{{ resultTitle }}</strong>
+              <small>{{ resultText }}</small>
+              <button v-if="session" class="primary-button" type="button" :disabled="busy || connection !== 'online'" @click="rematch">再来一局</button>
+            </div>
+          </div>
         </div>
         <div v-if="engineError" class="engine-error-bar" role="status">
           <span>{{ engineError }}</span>
@@ -632,10 +662,8 @@ defineExpose({ leaveForNavigation, openSeat });
         </button>
         <div class="board-tools chinese-table-actions">
           <button class="tool-button" type="button" @click="flipped = !flipped">翻转棋盘</button>
-          <button v-if="session && roomState?.phase === 'finished'" class="primary-button" type="button" :disabled="busy || connection !== 'online'" @click="rematch">再来一局</button>
         </div>
         <textarea v-if="inviteVisible" class="chinese-invite-text" :value="inviteText" readonly rows="2" aria-label="中国象棋邀请链接" @focus="selectInvite"></textarea>
-        <div v-if="roomState?.phase === 'finished'" class="result-banner"><strong>{{ resultText }}</strong><span>{{ mySide && game.winner ? `${chineseSideName(game.winner)}获胜` : '本局已结束' }}</span></div>
       </div>
       <aside class="chinese-history chinese-table-aside">
         <div class="chinese-history-heading"><strong>行棋记录</strong><span>{{ game.history.length }} 手</span></div>
@@ -701,4 +729,12 @@ defineExpose({ leaveForNavigation, openSeat });
 .chinese-piece text.general{font-size:32px}
 .chinese-table-seat.manageable{cursor:pointer}.chinese-table-seat.manageable:hover{border-color:#a8834d;background:#fbf4e7;transform:translateY(-1px);box-shadow:0 8px 18px #59432312}.chinese-table-seat.engine{border-color:#8b7047;background:linear-gradient(145deg,#f4eee2,#e8dece)}.chinese-seat-avatar.engine{border-color:#8b7047;border-radius:50%;background:#171b1f;color:#fff;font-family:"STKaiti","KaiTi",serif}.engine-error-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #c89b79;border-radius:9px;background:#fbefe7;color:#8f493b;font-size:11px}.engine-seat-dialog .dialog-heading{margin-bottom:12px}.engine-choice,.engine-current{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:13px;border:1px solid #cfbfa7;border-radius:11px;background:linear-gradient(145deg,#fffdf8,#f3edf2);color:#493d31;text-align:left}.engine-choice{cursor:pointer}.engine-choice:hover:not(:disabled){border-color:#8b7047;background:#f7f1e6}.engine-choice:disabled{opacity:.58;cursor:not-allowed}.engine-fish-mark{display:grid;place-items:center;width:48px;height:48px;overflow:hidden;border-radius:50%;background:#171b1f;color:#fff;font:700 26px/1 "STKaiti","KaiTi",serif;box-shadow:inset 0 0 0 2px #e4c98f66}.engine-fish-mark img{width:100%;height:100%;object-fit:cover}.engine-choice span:nth-child(2),.engine-current div{display:grid;gap:4px;min-width:0}.engine-choice strong,.engine-current strong{font:700 20px/1.2 "Songti SC","SimSun",serif}.engine-choice small,.engine-current small{color:#817362;font-size:10px}.engine-choice em{font-size:10px;font-style:normal;color:#705b45}.engine-seat-dialog .dialog-actions{margin-top:15px}.engine-seat-dialog .dialog-actions{display:flex}.engine-seat-dialog .connection-note{margin:12px 0 0!important}
 @media(max-width:560px){.engine-error-bar{align-items:stretch;flex-direction:column}.engine-error-bar button{width:100%}.engine-seat-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr}.engine-seat-dialog .dialog-actions button{width:100%}}
+.board-center-notice{position:absolute;left:50%;top:50%;z-index:12;width:min(84%,430px);transform:translate(-50%,-50%);padding:14px 20px;border-radius:10px;background:linear-gradient(180deg,#414141f2,#2b2b2bef);color:#fff;text-align:center;font-size:16px;line-height:1.65;box-shadow:0 12px 34px #0005;pointer-events:none}
+.board-result-overlay{position:absolute;inset:0;z-index:14;display:grid;place-items:center;padding:20px;background:#241c1566;backdrop-filter:blur(2px);border-radius:10px}
+.board-result-card{display:grid;justify-items:center;gap:8px;width:min(320px,88%);padding:24px 22px;border:1px solid #d6c5aa;border-radius:14px;background:#fffaf0f5;box-shadow:0 22px 60px #2d201345;text-align:center}
+.board-result-card .eyebrow{color:#a1713f;font-size:9px;font-weight:700;letter-spacing:.16em}
+.board-result-card strong{font:700 30px/1.2 "Songti SC","SimSun",serif;color:#8e4437}
+.board-result-card small{color:#7e6b54;font-size:12px;line-height:1.7}
+.board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
+@media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
 </style>

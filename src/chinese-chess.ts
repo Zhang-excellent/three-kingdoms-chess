@@ -65,7 +65,7 @@ export function canEngineAcceptDraw(
     : evaluation.cp!;
   const advantage = game.turn === engineSide ? raw : -raw;
   if (advantage >= CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP)
-    return { ok: false, error: '软件认为自己优势较大，拒绝和棋。' };
+    return { ok: false, error: '电脑局势较优，拒绝提和。' };
   return { ok: true };
 }
 
