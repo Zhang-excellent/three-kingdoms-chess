@@ -674,6 +674,15 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         if (result.changed) for (const item of chinese.views()) io.to(item.socketId).emit('chinese:state', item.state);
       } catch { chineseInternalError(done); }
     });
+    socket.on('chinese:engine-draw-offer', async (payload: { reconnectToken?: unknown }, done: (ack: ChineseAck<{ state: ChineseState }>) => void) => {
+      if (typeof done !== 'function') return;
+      try {
+        currentUser();
+        const result = await chinese.offerEngineDraw(payload?.reconnectToken, socket.id);
+        done(result.ack);
+        if (result.changed) for (const item of chinese.views()) io.to(item.socketId).emit('chinese:state', item.state);
+      } catch { chineseInternalError(done); }
+    });
     socket.on('chinese:draw-offer', (payload: { reconnectToken?: unknown }, done: (ack: ChineseAck<{ state: ChineseState }>) => void) => {
       if (typeof done !== 'function') return;
       try {

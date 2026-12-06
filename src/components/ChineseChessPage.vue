@@ -445,11 +445,16 @@ async function requestDraw() {
   menuOpen.value = false;
   busy.value = true;
   try {
-    const ack = await emitAck<{ state: ChineseState }>('chinese:draw-offer', {
-      reconnectToken: session.value.reconnectToken,
-    });
+    const engineGame = !!engineSide.value;
+    const ack = await emitAck<{ state: ChineseState }>(
+      engineGame ? 'chinese:engine-draw-offer' : 'chinese:draw-offer',
+      { reconnectToken: session.value.reconnectToken },
+    );
     if (!ack.ok) error.value = ack.error;
-    else { acceptState(ack.data.state); notice.value = '已提出和棋申请。'; }
+    else {
+      acceptState(ack.data.state);
+      notice.value = engineGame ? '软件同意和棋。' : '已提出和棋申请。';
+    }
   } finally { busy.value = false; }
 }
 
@@ -574,7 +579,7 @@ defineExpose({ leaveForNavigation, openSeat });
           <div v-else class="game-action-menu">
             <button class="game-action-menu-toggle" type="button" :aria-expanded="menuOpen" aria-label="打开对局菜单" @click="menuOpen = !menuOpen">‹</button>
             <div v-if="menuOpen" class="game-action-menu-list">
-              <button type="button" :disabled="roomState?.phase !== 'playing' || !!drawOfferBy || !!engineSide" @click="requestDraw">提和</button>
+              <button type="button" :disabled="roomState?.phase !== 'playing' || !!drawOfferBy" @click="requestDraw">提和</button>
               <button type="button" :disabled="roomState?.phase !== 'playing'" @click="menuOpen = false; resignDialog?.showModal()">认输</button>
               <button type="button" :disabled="busy" @click="menuOpen = false; requestLeave()">离开</button>
             </div>
@@ -637,7 +642,7 @@ defineExpose({ leaveForNavigation, openSeat });
         <div v-if="latest" class="last-move-card"><span class="eyebrow">上一步</span><h3 :class="latest.side">{{ chineseSideName(latest.side) }} · {{ chinesePieceName(latest) }}</h3><p>{{ coordinate(latest.from) }} → {{ coordinate(latest.to) }}</p><small>{{ latest.captured ? `吃掉${chineseSideName(latest.captured.side)}${chinesePieceName(latest.captured)}` : '已标记起点和落点' }}</small></div>
         <ol v-if="history.length" class="move-list"><li v-for="record in history" :key="record.number"><span class="record-number">{{ String(record.number).padStart(2, '0') }}</span><div><strong :class="record.side">{{ chineseSideName(record.side) }}</strong><p>{{ chinesePieceName(record) }} {{ coordinate(record.from) }} → {{ coordinate(record.to) }}</p><small v-if="record.captured">吃掉{{ chineseSideName(record.captured.side) }}{{ chinesePieceName(record.captured) }}</small></div></li></ol>
         <div v-else class="empty-history"><span aria-hidden="true">弈</span><p>{{ roomState?.phase === 'lobby' ? '开局后显示正式棋谱。' : '暂无行棋记录。' }}</p></div>
-        <details class="chinese-live-rules"><summary>玩法说明</summary><p>经典中国象棋规则；不能送将，将死或困毙判负。点击空对手席可选择{{ engineDisplayName }}，开局后不可切换。</p></details>
+        <details class="chinese-live-rules"><summary>玩法说明</summary><p>经典中国象棋规则；不能送将，将死或困毙判负。点击空对手席可选择{{ engineDisplayName }}，开局后不可切换。人机对局双方各下满 40 回合（共 80 手）且软件优势小于 150 分时，可以提和。</p></details>
       </aside>
     </section>
     </template>

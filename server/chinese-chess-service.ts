@@ -1,7 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   CHINESE_CHESS_GAME_ID,
+  CHINESE_ENGINE_DRAW_MIN_PLIES,
+  CHINESE_ENGINE_DRAW_MIN_ROUNDS,
   allLegalChineseMoves,
+  canEngineAcceptDraw,
   chinesePieceAt,
   drawChineseGame,
   isChineseSide,
@@ -363,6 +366,50 @@ export class ChineseChessService {
     if (this.players.length < 2) return this.fail('NO_OPPONENT', '当前没有可以回应提和的对手。', found.player);
     if (this.drawOfferBy) return this.fail('DRAW_ALREADY_OFFERED', '已经有一项提和申请正在等待回应。', found.player);
     this.drawOfferBy = found.player.side;
+    this.version++;
+    return this.stateResult(found.player);
+  }
+
+  async offerEngineDraw(tokenValue: unknown, socketId: string): Promise<ActionResult<{ state: ChineseState }>> {
+    const found = this.findActivePlayer(tokenValue, socketId);
+    if (!found.ok) return found;
+    if (this.phase !== 'playing' || !this.game || !this.engineSide)
+      return this.fail('ENGINE_NOT_PLAYING', '当前没有进行中的人机棋局。', found.player);
+    if (found.player.side !== this.game.turn)
+      return this.fail('NOT_YOUR_TURN', '轮到你走棋时才能提和。', found.player);
+    if (this.engineThinking)
+      return this.fail('ENGINE_BUSY', '软件正在思考，请稍后再提和。', found.player);
+    if (this.drawOfferBy)
+      return this.fail('DRAW_ALREADY_OFFERED', '已经有一项提和申请正在等待回应。', found.player);
+    if (this.game.history.length < CHINESE_ENGINE_DRAW_MIN_PLIES)
+      return this.fail('DRAW_TOO_EARLY', `双方各下满 ${CHINESE_ENGINE_DRAW_MIN_ROUNDS} 回合后才能提和。`, found.player);
+    if (!this.engine?.evaluate)
+      return this.fail('ENGINE_UNAVAILABLE', '软件暂时无法评估和棋。', found.player);
+
+    const gameToken = this.gameToken;
+    const expectedHistoryLength = this.game.history.length;
+    let evaluation;
+    try {
+      evaluation = await this.engine.evaluate({
+        initialFen: initialChineseFen(),
+        moves: chineseUciHistory(this.game),
+      });
+    } catch {
+      return this.fail('EVALUATION_FAILED', '软件暂时无法评估和棋，请稍后再试。', found.player);
+    }
+    if (!this.game || this.gameToken !== gameToken || this.phase !== 'playing'
+      || this.game.history.length !== expectedHistoryLength)
+      return this.fail('GAME_CHANGED', '棋局已经变化，请重新提和。', found.player);
+    const decision = canEngineAcceptDraw(this.game, this.engineSide, evaluation);
+    if (!decision.ok) return this.fail('DRAW_DECLINED', decision.error, found.player);
+
+    this.game = drawChineseGame(this.game);
+    this.phase = 'finished';
+    this.persistFinishedGame('draw', found.player.side);
+    this.engineGeneration++;
+    this.engineThinking = false;
+    this.engineError = null;
+    this.drawOfferBy = null;
     this.version++;
     return this.stateResult(found.player);
   }

@@ -8,6 +8,15 @@ export type ChineseKind = 'king' | 'advisor' | 'elephant' | 'horse' | 'rook' | '
 export type ChinesePhase = 'lobby' | 'playing' | 'finished';
 export type ChineseEndReason = 'checkmate' | 'stalemate' | 'resignation' | 'draw' | null;
 
+export const CHINESE_ENGINE_DRAW_MIN_ROUNDS = 40;
+export const CHINESE_ENGINE_DRAW_MIN_PLIES = CHINESE_ENGINE_DRAW_MIN_ROUNDS * 2;
+export const CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP = 150;
+
+export interface ChineseEngineEvaluation {
+  cp: number | null;
+  mate: number | null;
+}
+
 export interface ChinesePoint {
   x: number;
   y: number;
@@ -39,6 +48,25 @@ export interface ChineseGame {
   endReason: ChineseEndReason;
   lastMove: ChineseMoveRecord | null;
   history: ChineseMoveRecord[];
+}
+
+export function canEngineAcceptDraw(
+  game: Pick<ChineseGame, 'status' | 'turn' | 'history'>,
+  engineSide: ChineseSide,
+  evaluation: ChineseEngineEvaluation,
+): { ok: true } | { ok: false; error: string } {
+  if (game.status !== 'playing') return { ok: false, error: '当前没有进行中的棋局。' };
+  if (game.history.length < CHINESE_ENGINE_DRAW_MIN_PLIES)
+    return { ok: false, error: `下满 ${CHINESE_ENGINE_DRAW_MIN_PLIES} 手后才能提和。` };
+  if (evaluation.cp === null && evaluation.mate === null)
+    return { ok: false, error: '暂时无法评估局面，请稍后再试。' };
+  const raw = evaluation.mate !== null
+    ? (evaluation.mate > 0 ? 1_000_000 : -1_000_000)
+    : evaluation.cp!;
+  const advantage = game.turn === engineSide ? raw : -raw;
+  if (advantage >= CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP)
+    return { ok: false, error: '软件认为自己优势较大，拒绝和棋。' };
+  return { ok: true };
 }
 
 export interface ChinesePlayerView {

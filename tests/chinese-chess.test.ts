@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHINESE_CHESS_RULES_VERSION,
+  CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP,
+  CHINESE_ENGINE_DRAW_MIN_PLIES,
   allLegalChineseMoves,
+  canEngineAcceptDraw,
   legalChineseMoves,
   newChineseGame,
   playChineseMove,
@@ -90,4 +93,24 @@ test('checkmate ends classic Chinese chess and resignation awards the other side
   const resigned = resignChineseGame(newChineseGame(), 'black');
   assert.equal(resigned.winner, 'red');
   assert.equal(resigned.endReason, 'resignation');
+});
+
+test('engine draw requires 40 rounds (80 plies) and at most 150cp advantage', () => {
+  const game = newChineseGame();
+  game.history = Array.from({ length: CHINESE_ENGINE_DRAW_MIN_PLIES }, (_, index) => ({
+    number: index + 1,
+    side: 'red' as const,
+    pieceId: 'test',
+    kind: 'pawn' as const,
+    from: { x: 0, y: 0 },
+    to: { x: 0, y: 0 },
+  }));
+  const tooEarly = { ...game, history: game.history.slice(0, CHINESE_ENGINE_DRAW_MIN_PLIES - 1) };
+  assert.equal(canEngineAcceptDraw(tooEarly, 'red', { cp: 0, mate: null }).ok, false);
+  assert.equal(canEngineAcceptDraw(game, 'red', { cp: CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP - 1, mate: null }).ok, true);
+  assert.equal(canEngineAcceptDraw(game, 'red', { cp: CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP, mate: null }).ok, false);
+  assert.equal(canEngineAcceptDraw(game, 'black', { cp: 100, mate: null }).ok, true);
+  assert.equal(canEngineAcceptDraw(game, 'black', { cp: -CHINESE_ENGINE_DRAW_MAX_ADVANTAGE_CP, mate: null }).ok, false);
+  assert.equal(canEngineAcceptDraw(game, 'red', { cp: null, mate: 3 }).ok, false);
+  assert.equal(canEngineAcceptDraw(game, 'red', { cp: null, mate: -3 }).ok, true);
 });

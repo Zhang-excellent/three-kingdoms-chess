@@ -57,6 +57,10 @@ test('Pikafish adapter performs UCI handshake and returns bestmove', async () =>
       initialFen: 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
       moves: [],
     }), 'b2b3');
+    assert.deepEqual(await engine.evaluate({
+      initialFen: 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
+      moves: [],
+    }), { cp: 20, mate: null });
   } finally {
     engine.dispose();
   }
