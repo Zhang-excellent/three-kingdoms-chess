@@ -211,7 +211,7 @@ async function selectPikafish(devtools, page) {
   await clickSelector(devtools, page, '.opponent-seat', '空对手席');
   await waitFor(devtools, page, `document.querySelector('.engine-seat-dialog')?.open === true`, '切换软件弹窗');
   await clickSelector(devtools, page, '.engine-seat-dialog .engine-choice', '东邪-黄药师');
-  await waitFor(devtools, page, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师 · 软件对手')`, '东邪-黄药师入座');
+  await waitFor(devtools, page, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '东邪-黄药师入座');
 }
 
 async function capture(devtools, page, fileName, fullPage = false) {
@@ -257,7 +257,7 @@ async function main() {
     await waitFor(devtools, red, `document.querySelector('.engine-seat-dialog')?.open === true`, '切换软件弹窗');
     screens.chooser = await capture(devtools, red, '东邪-黄药师-桌面-选择软件.png');
     await clickSelector(devtools, red, '.engine-seat-dialog .engine-choice', '东邪-黄药师');
-    await waitFor(devtools, red, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师 · 软件对手')`, '东邪-黄药师入座');
+    await waitFor(devtools, red, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '东邪-黄药师入座');
     await clickButton(devtools, red, '开始');
     await waitFor(devtools, red, `!document.querySelector('.game-board-waiting-card')
       && document.querySelector('.chinese-board-heading h2')?.textContent.includes('轮到 东邪-黄药师验收红 行棋')`, '真人红方开局');
@@ -302,7 +302,7 @@ async function main() {
     await waitFor(devtools, black, `document.querySelector('.result-banner') !== null`, '认输终局');
     await clickButton(devtools, black, '再来一局');
     await waitFor(devtools, black, `document.querySelector('.game-board-waiting-card') !== null
-      && document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师 · 软件对手')`, '再来一局保留东邪-黄药师');
+      && document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '再来一局保留东邪-黄药师');
     await clickButton(devtools, black, '开始');
     await waitFor(devtools, black, `document.querySelectorAll('.move-list li').length === 1
       && document.querySelector('.chinese-board-heading h2')?.textContent.includes('轮到 东邪-黄药师验收黑 行棋')`, '第二局东邪-黄药师自动首步');
@@ -322,7 +322,7 @@ async function main() {
     await clickSelector(devtools, mobile, '.opponent-seat', '手机对手空席');
     await waitFor(devtools, mobile, `document.querySelector('.engine-seat-dialog')?.open === true`, '手机切换软件弹窗');
     await clickSelector(devtools, mobile, '.engine-choice', '手机选择东邪-黄药师');
-    await waitFor(devtools, mobile, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师 · 软件对手')`, '手机东邪-黄药师入座');
+    await waitFor(devtools, mobile, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '手机东邪-黄药师入座');
     screens.mobile = await capture(devtools, mobile, '东邪-黄药师-手机-软件席位.png', true);
     metrics.mobile = await evaluate(devtools, mobile, `(() => {
       const board = document.querySelector('.chinese-board-frame').getBoundingClientRect();
@@ -366,7 +366,7 @@ async function main() {
     }
     if (metrics.mobile.seatWidth > metrics.mobile.innerWidth) throw new Error('手机对手席位超出视口。');
     if (metrics.redTurn.lastActor !== '黑方') throw new Error('东邪-黄药师黑方回应未进入行棋记录。');
-    if (metrics.rematch.engineSeat !== '东邪-黄药师 · 软件对手' || metrics.rematch.moves !== 1) {
+    if (metrics.rematch.engineSeat !== '东邪-黄药师' || metrics.rematch.moves !== 1) {
       throw new Error('再来一局没有保留东邪-黄药师或自动首步。');
     }
     if (!metrics.rematch.drawDisabled) throw new Error('人机对局仍允许提和。');

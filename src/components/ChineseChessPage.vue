@@ -83,7 +83,7 @@ const boardTitle = computed(() => {
   const room = roomState.value;
   if (!room) return '正在读取棋桌';
   if (room.phase === 'lobby') {
-    if (occupiedCount.value < 2) return mySide.value ? '等待棋友或切换软件' : '点击空席位入座';
+    if (occupiedCount.value < 2) return mySide.value ? '等待棋友或选择对手' : '点击空席位入座';
     return '等待双方准备';
   }
   if (room.phase === 'finished') {
@@ -119,9 +119,9 @@ const engineOn = (side: ChineseSide) => engineSide.value === side;
 const avatarFor = (side: ChineseSide) => engineOn(side) ? engineAvatar
   : backendAssetUrl(sidePlayer(side)?.avatar) || (sidePlayer(side) ? guestAvatar : null);
 const sideLabel = (side: ChineseSide) => chineseSideName(side);
-const seatName = (side: ChineseSide) => engineOn(side) ? `${engineDisplayName} · 软件对手`
+const seatName = (side: ChineseSide) => engineOn(side) ? engineDisplayName
   : sidePlayer(side)?.nickname || '等待棋友';
-const seatSubtitle = (side: ChineseSide) => engineOn(side) ? `${sideLabel(side)}软件席位` : `${sideLabel(side)}席位`;
+const seatSubtitle = (side: ChineseSide) => `${sideLabel(side)}席位`;
 const pieceLabel = (piece: ChinesePiece) =>
   `${chineseSideName(piece.side)}${chinesePieceName(piece)}，${piece.x + 1} 路第 ${piece.y + 1} 线`;
 const canManageSeat = (side: ChineseSide) => !!session.value && roomState.value?.phase === 'lobby'
@@ -130,7 +130,7 @@ const playerState = (side: ChineseSide) => {
   if (engineOn(side)) {
     if (engineThinking.value && game.value.turn === side) return '思考中';
     if (roomState.value?.phase === 'finished') return !game.value.winner ? '和棋' : game.value.winner === side ? '胜利' : '失败';
-    return roomState.value?.phase === 'lobby' ? '软件对手' : game.value.turn === side ? '行棋中' : '软件对手';
+    return roomState.value?.phase === 'lobby' ? '等待开局' : game.value.turn === side ? '行棋中' : '等待中';
   }
   const player = sidePlayer(side);
   if (!player) return roomState.value?.phase === 'lobby' ? '等待棋友' : '未入座';
@@ -644,17 +644,17 @@ defineExpose({ leaveForNavigation, openSeat });
     </dialog>
     <dialog ref="engineDialog" class="chinese-seat-dialog engine-seat-dialog" @cancel.prevent="engineDialog?.close()">
       <div class="dialog-heading">
-        <h2>{{ engineDialogSide && engineOn(engineDialogSide) ? '管理软件对手' : '切换软件' }}</h2>
+        <h2>{{ engineDialogSide && engineOn(engineDialogSide) ? '管理席位' : '选择对手' }}</h2>
         <button class="dialog-close" type="button" aria-label="关闭" @click="engineDialog?.close()">×</button>
       </div>
       <div v-if="engineDialogSide && engineOn(engineDialogSide)" class="engine-current">
         <span class="engine-fish-mark" aria-hidden="true"><img :src="engineAvatar" alt=""></span>
-        <div><strong>{{ engineDisplayName }}</strong><small>{{ sideLabel(engineDialogSide) }} · 软件对手</small></div>
+        <div><strong>{{ engineDisplayName }}</strong><small>{{ sideLabel(engineDialogSide) }}</small></div>
       </div>
       <button v-else type="button" class="engine-choice" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
         @click="selectEngineOpponent">
         <span class="engine-fish-mark" aria-hidden="true"><img :src="engineAvatar" alt=""></span>
-        <span><strong>{{ engineDisplayName }}</strong><small>深不可测的软件棋手</small></span>
+        <span><strong>{{ engineDisplayName }}</strong></span>
         <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
       </button>
       <p v-if="error" class="connection-note error" role="alert">{{ error }}</p>

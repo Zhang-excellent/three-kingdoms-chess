@@ -76,7 +76,7 @@ test('Pikafish engine seat can switch back, play black, report failure and retry
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
   await wrapper.get('.engine-choice').trigger('click');
-  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师 · 软件对手'), 'engine seat did not render');
+  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师'), 'engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/huang-yaoshi.png');
   await wrapper.get('.opponent-seat').trigger('click');
   await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '切回等待棋友')!.trigger('click');

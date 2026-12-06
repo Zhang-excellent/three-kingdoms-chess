@@ -196,9 +196,9 @@ export class ChineseChessService {
   selectEngine(tokenValue: unknown, sideValue: unknown, socketId: string): ActionResult<{ state: ChineseState }> {
     const found = this.findActivePlayer(tokenValue, socketId);
     if (!found.ok) return found;
-    if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换软件对手。', found.player);
+    if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换对手。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择要切换的席位。', found.player);
-    if (sideValue === found.player.side) return this.fail('INVALID_SIDE', '软件对手不能放在自己的席位。', found.player);
+    if (sideValue === found.player.side) return this.fail('INVALID_SIDE', '不能把东邪-黄药师放在自己的席位。', found.player);
     if (!this.engine?.configured)
       return this.fail('ENGINE_UNAVAILABLE', '东邪-黄药师暂不可用。', found.player);
     if (this.players.length >= 2)
@@ -219,7 +219,7 @@ export class ChineseChessService {
     const found = this.findActivePlayer(tokenValue, socketId);
     if (!found.ok) return found;
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切回等待棋友。', found.player);
-    if (!this.engineSide) return this.fail('ENGINE_NOT_SEATED', '当前没有软件对手。', found.player);
+    if (!this.engineSide) return this.fail('ENGINE_NOT_SEATED', '当前没有可选对手。', found.player);
     this.engineSide = null;
     this.engineThinking = false;
     this.engineError = null;
