@@ -34,8 +34,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
-const engineDisplayName = '神秘老人';
-const engineAvatar = 'images/mysterious-elder.png';
+const engineDisplayName = '东邪-黄药师';
+const engineAvatar = 'images/huang-yaoshi.png';
 
 interface SavedSession { reconnectToken: string; playerId: string }
 
