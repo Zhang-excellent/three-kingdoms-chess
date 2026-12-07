@@ -412,6 +412,25 @@ test('Pikafish red moves first after start and human black can reply', async () 
   } finally { service.dispose(); }
 });
 
+test('archived engine opponent keeps the selected tier nickname', () => {
+  const engine = new FakeEngine();
+  const completed: ArchivedChineseGameRecord[] = [];
+  const service = new ChineseChessService(() => undefined, 60_000, Date.now, engine, record => completed.push(record));
+  try {
+    const human = service.join('难度记录玩家', 'red', 'human-red');
+    if (!human.ok || !human.ack.ok) assert.fail('human join failed');
+    const selected = service.selectEngine(human.ack.data.reconnectToken, 'black', 'human-red', 'training');
+    assert.equal(selected.ok, true);
+    const started = service.setReady(human.ack.data.reconnectToken, true, 'human-red');
+    assert.equal(started.ok, true);
+    assert.equal(service.resign(human.ack.data.reconnectToken, 'human-red').ok, true);
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0]!.participants.find(player => player.playerId.startsWith('engine-'))?.nickname, '长春子-丘处机');
+  } finally {
+    service.dispose();
+  }
+});
+
 test('Pikafish as black receives real history and returns a validated move', async () => {
   const engine = new FakeEngine();
   engine.reply('b7b8');

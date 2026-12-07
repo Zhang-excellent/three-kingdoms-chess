@@ -293,7 +293,7 @@ export class ChineseChessService {
         this.startedParticipants.push({
           playerId: `engine-${this.engineSide}`,
           userId: null,
-          nickname: '东邪-黄药师',
+          nickname: this.engineLabel(),
           side: this.engineSide,
           result: 'draw',
         });
