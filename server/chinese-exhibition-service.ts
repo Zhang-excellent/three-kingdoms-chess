@@ -22,6 +22,7 @@ import {
   CHINESE_EXHIBITION_ID,
   CHINESE_EXHIBITION_MATCH_GAMES,
   CHINESE_EXHIBITION_MAX_PLIES,
+  CHINESE_EXHIBITION_MOVE_DELAY_MS,
   CHINESE_EXHIBITION_NEXT_DELAY_MS,
 } from '../src/chinese-exhibition.ts';
 import type {
@@ -65,11 +66,15 @@ export class ChineseExhibitionService {
   private error: string | null = null;
   private version = 0;
   private generation = 0;
+  private moveDelayMs: number;
+  private nextTurnTimer: ReturnType<typeof setTimeout> | null = null;
   private nextTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(onChanged: (service: ChineseExhibitionService) => void, engine: ChineseEngineClient | null) {
+  constructor(onChanged: (service: ChineseExhibitionService) => void, engine: ChineseEngineClient | null,
+    moveDelayMs = CHINESE_EXHIBITION_MOVE_DELAY_MS) {
     this.onChanged = onChanged;
     this.engine = engine;
+    this.moveDelayMs = Math.max(0, moveDelayMs);
   }
 
   watch(socketId: string): ChineseExhibitionState {
@@ -108,7 +113,9 @@ export class ChineseExhibitionService {
   reset(): ChineseExhibitionState {
     this.generation++;
     if (this.nextTimer) clearTimeout(this.nextTimer);
+    if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTimer = null;
+    this.nextTurnTimer = null;
     this.phase = 'lobby';
     this.game = null;
     this.thinking = false;
@@ -126,7 +133,9 @@ export class ChineseExhibitionService {
   dispose(): void {
     this.generation++;
     if (this.nextTimer) clearTimeout(this.nextTimer);
+    if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTimer = null;
+    this.nextTurnTimer = null;
     this.observers.clear();
     this.thinking = false;
   }
@@ -138,7 +147,9 @@ export class ChineseExhibitionService {
   private startGame(): void {
     if (this.phase === 'playing' || !this.redTier || !this.blackTier) return;
     if (this.nextTimer) clearTimeout(this.nextTimer);
+    if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTimer = null;
+    this.nextTurnTimer = null;
     this.generation++;
     this.game = newChineseGame();
     this.phase = 'playing';
@@ -223,7 +234,7 @@ export class ChineseExhibitionService {
       this.thinking = false;
       this.version++;
       this.onChanged(this);
-      this.beginTurn();
+      this.scheduleNextTurn();
     }).catch(error => {
       if (generation !== this.generation) return;
       this.error = error instanceof Error ? error.message : '软件计算失败。';
@@ -231,6 +242,15 @@ export class ChineseExhibitionService {
       this.version++;
       this.onChanged(this);
     });
+  }
+
+  private scheduleNextTurn(): void {
+    if (this.phase !== 'playing' || !this.game) return;
+    if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
+    this.nextTurnTimer = setTimeout(() => {
+      this.nextTurnTimer = null;
+      if (this.phase === 'playing' && this.game) this.beginTurn();
+    }, this.moveDelayMs);
   }
 
   private finishByGame(): void {
@@ -257,6 +277,8 @@ export class ChineseExhibitionService {
 
   private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason']): void {
     if (!this.game) return;
+    if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
+    this.nextTurnTimer = null;
     this.phase = 'finished';
     this.thinking = false;
     this.gamesPlayed++;

@@ -17,7 +17,7 @@ class LoopEngine implements ChineseEngineClient {
 }
 
 test('exhibition table starts after both sides choose a tier and draws at the 120-ply balanced-rule check', async () => {
-  const service = new ChineseExhibitionService(() => undefined, new LoopEngine());
+  const service = new ChineseExhibitionService(() => undefined, new LoopEngine(), 0);
   try {
     service.watch('viewer');
     const first = service.selectTier('red', 'master');
