@@ -31,6 +31,7 @@ const blackInfo = computed(() => state.value?.blackTier ? TIERS[state.value.blac
 const score = computed(() => state.value?.score ?? { redWins: 0, blackWins: 0, draws: 0 });
 const statusText = computed(() => {
   if (!state.value) return '正在连接观战桌…';
+  if (state.value.matchOver) return '本次对局已结束，点击重新开赛继续观看';
   if (state.value.phase === 'playing') return state.value.thinking ? '软件正在计算…' : '对局进行中';
   if (state.value.phase === 'finished') return '本局结束，即将自动开始下一局';
   if (state.value.redTier && state.value.blackTier) return '正在开始对局…';
@@ -86,6 +87,18 @@ async function chooseTier(tier: ChineseEngineTier): Promise<void> {
   else error.value = ack.error;
 }
 
+async function restartMatch(): Promise<void> {
+  const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-restart', {});
+  if (ack.ok) acceptState(ack.data);
+  else error.value = ack.error;
+}
+
+async function resetMatch(): Promise<void> {
+  const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-reset', {});
+  if (ack.ok) acceptState(ack.data);
+  else error.value = ack.error;
+}
+
 function openSocket(): void {
   connection.value = 'connecting';
   const config = socketIoConfig();
@@ -111,6 +124,7 @@ onBeforeUnmount(() => {
   <main class="exhibition-page" :data-connection="connection">
     <div class="exhibition-nav">
       <button class="plain-button" type="button" @click="emit('close')">← 返回棋桌</button>
+      <button v-if="state" class="tool-button" type="button" @click="resetMatch">重新选将</button>
     </div>
     <header class="exhibition-heading">
       <div><span class="eyebrow">AI BATTLE · WATCH ONLY</span><h1>软件大战 · 观战</h1></div>
@@ -123,16 +137,16 @@ onBeforeUnmount(() => {
       <section class="exhibition-scoreboard">
         <button type="button" class="exhibition-side red" :disabled="state.phase !== 'lobby'" @click="openPicker('red')">
           <span class="exhibition-avatar"><img v-if="redInfo" :src="redInfo.avatar" alt=""><b v-else>?</b></span>
-          <span><small>红方</small><strong>{{ redInfo?.name ?? '选择软件' }}</strong><em>{{ redInfo?.label ?? '点击选择档位' }}</em></span>
+          <span><small>红方</small><strong>{{ redInfo?.name ?? '选择软件' }}</strong><em>{{ redInfo?.label ?? '点击选择档位' }} · {{ score.redWins }} 胜</em></span>
         </button>
         <div class="exhibition-score">
-          <span>比分</span>
-          <strong>{{ score.redWins }} : {{ score.blackWins }}</strong>
-          <small>和棋 {{ score.draws }}</small>
+          <span>和棋</span>
+          <strong>{{ score.draws }}</strong>
+          <small>第 {{ state.gamesPlayed }} / {{ state.totalGames }} 局</small>
         </div>
         <button type="button" class="exhibition-side black" :disabled="state.phase !== 'lobby'" @click="openPicker('black')">
           <span class="exhibition-avatar"><img v-if="blackInfo" :src="blackInfo.avatar" alt=""><b v-else>?</b></span>
-          <span><small>黑方</small><strong>{{ blackInfo?.name ?? '选择软件' }}</strong><em>{{ blackInfo?.label ?? '点击选择档位' }}</em></span>
+          <span><small>黑方</small><strong>{{ blackInfo?.name ?? '选择软件' }}</strong><em>{{ blackInfo?.label ?? '点击选择档位' }} · {{ score.blackWins }} 胜</em></span>
         </button>
       </section>
 
@@ -153,6 +167,8 @@ onBeforeUnmount(() => {
         <strong>{{ statusText }}</strong>
         <span v-if="state.phase === 'finished'">{{ resultText }} · 共 {{ state.lastResult?.plies ?? 0 }} 手</span>
         <span v-else-if="game">第 {{ game.history.length }} 手</span>
+        <span>已完成 {{ state.gamesPlayed }} / {{ state.totalGames }} 局</span>
+        <button v-if="state.matchOver" class="tool-button" type="button" @click="restartMatch">重新开赛</button>
       </p>
 
       <div v-if="game" class="exhibition-board-frame">
@@ -189,7 +205,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .exhibition-page{width:min(860px,100%);margin:0 auto;padding:18px 0 50px}
-.exhibition-nav{display:flex;align-items:center;margin-bottom:14px}
+.exhibition-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .exhibition-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px;padding-bottom:13px;border-bottom:1px solid #ded2c1}
 .exhibition-heading h1{margin:4px 0 0;font:700 30px/1.2 "Songti SC","SimSun",serif;letter-spacing:2px}
 .exhibition-heading p{max-width:360px;margin:0;color:#7e6e5b;font-size:11px;line-height:1.8;text-align:right}

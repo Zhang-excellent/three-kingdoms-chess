@@ -599,6 +599,14 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
       }
       done({ ok: true, data: chineseExhibition.selectTier(side, tier) });
     });
+    socket.on('chinese:exhibition-restart', (_payload: unknown, done: (ack: ChineseAck<ChineseExhibitionState>) => void) => {
+      if (typeof done !== 'function') return;
+      done({ ok: true, data: chineseExhibition.restart() });
+    });
+    socket.on('chinese:exhibition-reset', (_payload: unknown, done: (ack: ChineseAck<ChineseExhibitionState>) => void) => {
+      if (typeof done !== 'function') return;
+      done({ ok: true, data: chineseExhibition.reset() });
+    });
     socket.on('chinese:tables', (_payload: unknown, done: (ack: ChineseAck<Array<ChineseState | null>>) => void) => {
       if (typeof done !== 'function') return;
       const tables = chineseTables.map(service => {

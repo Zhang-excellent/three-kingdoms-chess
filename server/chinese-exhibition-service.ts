@@ -20,6 +20,7 @@ import {
   CHINESE_EXHIBITION_DRAW_CP,
   CHINESE_EXHIBITION_DRAW_PLIES,
   CHINESE_EXHIBITION_ID,
+  CHINESE_EXHIBITION_MATCH_GAMES,
   CHINESE_EXHIBITION_MAX_PLIES,
   CHINESE_EXHIBITION_NEXT_DELAY_MS,
 } from '../src/chinese-exhibition.ts';
@@ -59,6 +60,8 @@ export class ChineseExhibitionService {
   private thinking = false;
   private score: ChineseExhibitionScore = { redWins: 0, blackWins: 0, draws: 0 };
   private lastResult: ChineseExhibitionResult | null = null;
+  private gamesPlayed = 0;
+  private readonly totalGames = CHINESE_EXHIBITION_MATCH_GAMES;
   private error: string | null = null;
   private version = 0;
   private generation = 0;
@@ -87,6 +90,36 @@ export class ChineseExhibitionService {
     this.version++;
     if (this.redTier && this.blackTier) this.startGame();
     else this.onChanged(this);
+    return this.state();
+  }
+
+  restart(): ChineseExhibitionState {
+    if (this.phase === 'playing' || !this.redTier || !this.blackTier) return this.state();
+    this.score = { redWins: 0, blackWins: 0, draws: 0 };
+    this.gamesPlayed = 0;
+    this.lastResult = null;
+    this.error = null;
+    this.game = null;
+    this.phase = 'lobby';
+    this.startGame();
+    return this.state();
+  }
+
+  reset(): ChineseExhibitionState {
+    this.generation++;
+    if (this.nextTimer) clearTimeout(this.nextTimer);
+    this.nextTimer = null;
+    this.phase = 'lobby';
+    this.game = null;
+    this.thinking = false;
+    this.redTier = null;
+    this.blackTier = null;
+    this.score = { redWins: 0, blackWins: 0, draws: 0 };
+    this.gamesPlayed = 0;
+    this.lastResult = null;
+    this.error = null;
+    this.version++;
+    this.onChanged(this);
     return this.state();
   }
 
@@ -226,9 +259,11 @@ export class ChineseExhibitionService {
     if (!this.game) return;
     this.phase = 'finished';
     this.thinking = false;
+    this.gamesPlayed++;
     this.lastResult = { winner, reason, plies: this.game.history.length };
     this.version++;
     this.onChanged(this);
+    if (this.gamesPlayed >= this.totalGames) return;
     if (this.nextTimer) clearTimeout(this.nextTimer);
     this.nextTimer = setTimeout(() => {
       this.nextTimer = null;
@@ -241,6 +276,7 @@ export class ChineseExhibitionService {
         return;
       }
       [this.redTier, this.blackTier] = [this.blackTier, this.redTier];
+      [this.score.redWins, this.score.blackWins] = [this.score.blackWins, this.score.redWins];
       this.startGame();
     }, CHINESE_EXHIBITION_NEXT_DELAY_MS);
   }
@@ -256,6 +292,9 @@ export class ChineseExhibitionService {
       score: { ...this.score },
       lastResult: this.lastResult ? { ...this.lastResult } : null,
       error: this.error,
+      gamesPlayed: this.gamesPlayed,
+      totalGames: this.totalGames,
+      matchOver: this.gamesPlayed >= this.totalGames,
       version: this.version,
     };
   }
