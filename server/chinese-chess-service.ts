@@ -494,6 +494,7 @@ export class ChineseChessService {
   }
 
   views(): Array<{ socketId: string; state: ChineseState }> {
+    this.flushArchive();
     return [
       ...this.players.flatMap(player => player.socketId
         ? [{ socketId: player.socketId, state: this.state(player) }]
@@ -508,6 +509,13 @@ export class ChineseChessService {
     this.engineGeneration++;
     this.engineThinking = false;
     this.engine?.dispose();
+  }
+
+  flushArchive(): void {
+    if (this.phase !== 'finished' || this.gamePersisted || !this.game) return;
+    const reason: PersistReason = this.game.endReason === 'draw' ? 'draw' : 'move';
+    console.log(`[chinese] safety archive table=${this.table} game=${this.gameId ?? 'null'} reason=${reason}`);
+    this.persistFinishedGame(reason);
   }
 
   shutdown(): void {
@@ -802,8 +810,9 @@ export class ChineseChessService {
     try {
       this.onCompleted(record);
       this.gamePersisted = true;
+      console.log(`[chinese] archived table=${this.table} game=${record.id} accounts=${participants.filter(player => player.userId).length}`);
     } catch (error) {
-      console.error('Failed to archive completed Chinese chess game', error);
+      console.error(`Failed to archive completed Chinese chess game ${record.id}`, error);
     }
   }
 
