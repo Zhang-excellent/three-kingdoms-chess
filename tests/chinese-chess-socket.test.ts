@@ -20,9 +20,10 @@ after(async () => {
   server.authService.close();
 });
 
-async function client(cookie?: string): Promise<Socket> {
+async function client(cookie?: string, table = 1): Promise<Socket> {
   const socket = connect(origin, {
     path: '/three-chess/socket.io', forceNew: true, reconnection: false,
+    query: { table: String(table) },
     extraHeaders: cookie ? { Cookie: cookie } : undefined,
   });
   sockets.push(socket);
@@ -85,3 +86,22 @@ test('two clients start classic Chinese chess and receive one authoritative move
   assert.equal(resumed.state.phase, 'playing');
   assert.equal(resumed.state.game?.pieces.length, 32);
 });
+
+test('the second table archives games under the signed-in account', async () => {
+  const registered = await server.authService.register('二桌棋谱账号', '1234', false, '127.0.0.1');
+  if (!registered.ok || !registered.sessionToken || !registered.user) assert.fail(JSON.stringify(registered));
+  const [accountSocket, guestSocket] = await Promise.all([
+    client(`three_chess_session=${registered.sessionToken}`, 2), client(undefined, 2),
+  ]);
+  const red = success(await emit<ChineseReceipt>(accountSocket, 'chinese:join', { nickname: '', side: 'red' }));
+  const black = success(await emit<ChineseReceipt>(guestSocket, 'chinese:join', { nickname: '二桌游客', side: 'black' }));
+  success(await emit(accountSocket, 'chinese:ready', { reconnectToken: red.reconnectToken, ready: true }));
+  success(await emit(guestSocket, 'chinese:ready', { reconnectToken: black.reconnectToken, ready: true }));
+  success(await emit(accountSocket, 'chinese:resign', { reconnectToken: red.reconnectToken }));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  const archived = server.authService.recentChineseGames(registered.user.id);
+  assert.equal(archived.length, 1);
+  assert.equal(archived[0]!.side, 'red');
+  assert.equal(archived[0]!.result, 'lost');
+});
+

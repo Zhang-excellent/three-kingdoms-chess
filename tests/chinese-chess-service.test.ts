@@ -297,6 +297,24 @@ test('training tier is fixed for the game and passed to the engine', async () =>
   } finally { service.dispose(); }
 });
 
+test('shutdown archives an in-progress game as an exit', () => {
+  const completed: ArchivedChineseGameRecord[] = [];
+  const service = new ChineseChessService(() => undefined, 60_000, Date.now, null, record => completed.push(record));
+  try {
+    const red = service.join('关机红', 'red', 'red-socket');
+    const black = service.join('关机黑', 'black', 'black-socket');
+    if (!red.ok || !red.ack.ok || !black.ok || !black.ack.ok) assert.fail('join failed');
+    assert.equal(service.setReady(red.ack.data.reconnectToken, true, 'red-socket').ok, true);
+    assert.equal(service.setReady(black.ack.data.reconnectToken, true, 'black-socket').ok, true);
+    service.shutdown();
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0]!.endReason, 'exit');
+    assert.equal(completed[0]!.participants.length, 2);
+  } finally {
+    service.dispose();
+  }
+});
+
 test('a guest seat upgraded to an account is archived under that account', () => {
   const completed: ArchivedChineseGameRecord[] = [];
   const service = new ChineseChessService(() => undefined, 60_000, Date.now, null, record => completed.push(record));

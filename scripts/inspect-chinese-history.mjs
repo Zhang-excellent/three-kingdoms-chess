@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +10,17 @@ if (!username) {
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const databasePath = process.argv[3] || resolve(root, '.data', 'auth.sqlite');
+const candidates = [
+  process.argv[3],
+  process.env.THREE_CHESS_DATA_DIR ? resolve(process.env.THREE_CHESS_DATA_DIR, 'auth.sqlite') : null,
+  resolve(root, '.data', 'auth.sqlite'),
+  '/opt/three-kingdoms-chess/data/auth.sqlite',
+].filter(Boolean);
+const databasePath = candidates.find(candidate => existsSync(candidate));
+if (!databasePath) {
+  console.error(`auth.sqlite not found. checked:\n${candidates.join('\n')}`);
+  process.exit(1);
+}
 const db = new DatabaseSync(databasePath, { readOnly: true });
 
 try {

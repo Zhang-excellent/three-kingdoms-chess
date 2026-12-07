@@ -510,6 +510,16 @@ export class ChineseChessService {
     this.engine?.dispose();
   }
 
+  shutdown(): void {
+    if (this.phase !== 'playing' || !this.game || !this.gameId) return;
+    const side = this.players[0]?.side ?? this.game.turn;
+    this.game = resignChineseGame(this.game, side);
+    this.phase = 'finished';
+    this.persistFinishedGame('exit', side);
+    this.engineGeneration++;
+    this.engineThinking = false;
+  }
+
   private canStartGame(): boolean {
     if (this.phase !== 'lobby' || !this.players.length || !this.players.every(player => player.online && player.ready))
       return false;
