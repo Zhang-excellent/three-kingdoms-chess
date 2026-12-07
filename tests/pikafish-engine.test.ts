@@ -26,6 +26,7 @@ const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => 
   noviceDepth: 5,
   noviceMultiPv: 4,
   noviceMaxLossCp: 500,
+  noviceOpeningPlies: 20,
   searchTimeoutMs: 1_000,
   startupTimeoutMs: 3_000,
   maxQueue: 0,
@@ -56,6 +57,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.noviceDepth, 5);
   assert.equal(config.noviceMultiPv, 4);
   assert.equal(config.noviceMaxLossCp, 500);
+  assert.equal(config.noviceOpeningPlies, 20);
   assert.equal(config.searchTimeoutMs, 6_000);
   assert.equal(config.maxQueue, 2);
 });
