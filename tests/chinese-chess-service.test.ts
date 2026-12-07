@@ -297,6 +297,29 @@ test('training tier is fixed for the game and passed to the engine', async () =>
   } finally { service.dispose(); }
 });
 
+test('a guest seat upgraded to an account is archived under that account', () => {
+  const completed: ArchivedChineseGameRecord[] = [];
+  const service = new ChineseChessService(() => undefined, 60_000, Date.now, null, record => completed.push(record));
+  try {
+    const red = service.join('临时游客', 'red', 'red-socket');
+    if (!red.ok || !red.ack.ok) assert.fail('red guest join failed');
+    service.setSocketAccount('red-new-socket', 'user-red', 'images/red.png');
+    assert.equal(service.resume(red.ack.data.reconnectToken, 'red-new-socket').ok, true);
+    service.setSocketAccount('black-socket', 'user-black', 'images/black.png');
+    const black = service.join('', 'black', 'black-socket');
+    if (!black.ok || !black.ack.ok) assert.fail('black join failed');
+    assert.equal(service.setReady(red.ack.data.reconnectToken, true, 'red-new-socket').ok, true);
+    assert.equal(service.setReady(black.ack.data.reconnectToken, true, 'black-socket').ok, true);
+    assert.equal(service.resign(red.ack.data.reconnectToken, 'red-new-socket').ok, true);
+    assert.equal(completed.length, 1);
+    const participants = completed[0]!.participants;
+    assert.equal(participants.find(player => player.side === 'red')?.userId, 'user-red');
+    assert.equal(participants.find(player => player.side === 'black')?.userId, 'user-black');
+  } finally {
+    service.dispose();
+  }
+});
+
 test('two Chinese tables keep independent seats and state', () => {
   const first = new ChineseChessService(() => undefined, 60_000, Date.now, null, () => undefined, 1);
   const second = new ChineseChessService(() => undefined, 60_000, Date.now, null, () => undefined, 2);

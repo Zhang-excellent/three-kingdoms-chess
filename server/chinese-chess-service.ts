@@ -123,6 +123,13 @@ export class ChineseChessService {
   setSocketAccount(socketId: string, accountId: string | null, avatar: string | null = null): void {
     this.socketAccounts.set(socketId, accountId);
     this.socketAvatars.set(socketId, avatar);
+    if (!accountId) return;
+    const player = this.players.find(item => item.socketId === socketId);
+    if (player && !player.accountId) {
+      player.accountId = accountId;
+      player.avatar = avatar;
+      this.version++;
+    }
   }
 
   join(nicknameValue: unknown, sideValue: unknown, socketId: string): ActionResult<ChineseReceipt> {
@@ -174,6 +181,13 @@ export class ChineseChessService {
     if (replacedSocketId) this.socketPlayers.delete(replacedSocketId);
     found.player.online = true;
     found.player.offlineUntil = null;
+    if (!found.player.accountId) {
+      const accountId = this.socketAccounts.get(socketId) ?? null;
+      if (accountId) {
+        found.player.accountId = accountId;
+        found.player.avatar = this.socketAvatars.get(socketId) ?? null;
+      }
+    }
     found.player.avatar = found.player.accountId ? this.socketAvatars.get(socketId) ?? null : null;
     this.observers.delete(socketId);
     this.bindSocket(found.player, socketId);
@@ -270,7 +284,7 @@ export class ChineseChessService {
       this.gameToken = randomUUID();
       this.startedParticipants = this.players.map(player => ({
         playerId: player.id,
-        userId: player.accountId,
+        userId: player.accountId ?? (player.socketId ? this.socketAccounts.get(player.socketId) ?? null : null),
         nickname: player.nickname,
         side: player.side,
         result: 'draw',
@@ -741,10 +755,17 @@ export class ChineseChessService {
     const endReason: ChineseArchivedEndReason = reason === 'move'
       ? this.game.endReason ?? 'resignation'
       : reason;
-    const participants: ArchivedChineseParticipant[] = this.startedParticipants.map(player => ({
-      ...player,
-      result: winner === null ? 'draw' : winner === player.side ? 'won' : 'lost',
-    }));
+    const participants: ArchivedChineseParticipant[] = this.startedParticipants.map(player => {
+      const current = this.players.find(item => item.id === player.playerId);
+      const userId = player.userId
+        ?? current?.accountId
+        ?? (current?.socketId ? this.socketAccounts.get(current.socketId) ?? null : null);
+      return {
+        ...player,
+        userId,
+        result: winner === null ? 'draw' : winner === player.side ? 'won' : 'lost',
+      };
+    });
     const record: ArchivedChineseGameRecord = {
       gameType: 'chinese-chess',
       id: this.gameId,
