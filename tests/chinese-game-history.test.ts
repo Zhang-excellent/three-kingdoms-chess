@@ -140,3 +140,37 @@ test('Chinese chess account history keeps the newest five games and rejects thir
     auth.close();
   }
 });
+
+test('Chinese chess history repairs a missing account id by exact nickname', async () => {
+  const auth = new AuthService(':memory:');
+  try {
+    const owner = await auth.register('其乐无穷', '1234', true, '127.0.0.1');
+    if (!owner.ok || !owner.user) assert.fail('account setup failed');
+    const initial = newChineseGame();
+    const finalGame = resignChineseGame(initial, 'red');
+    auth.saveCompletedChineseGame({
+      gameType: 'chinese-chess',
+      id: 'nickname-fallback',
+      roomCode: CHINESE_CHESS_GAME_ID,
+      round: 1,
+      startedAt: 1,
+      endedAt: 2,
+      rulesVersion: initial.rulesVersion,
+      initialGame: initial,
+      participants: [
+        { playerId: 'owner', userId: null, nickname: '其乐无穷', side: 'red', result: 'lost' },
+        { playerId: 'engine', userId: null, nickname: '东邪-黄药师', side: 'black', result: 'won' },
+      ],
+      moves: [],
+      events: [{ type: 'end', step: 0, reason: 'resignation', side: 'red', winner: 'black' }],
+      finalGame,
+      endReason: 'resignation',
+      moveCount: 0,
+      winner: 'black',
+    });
+    assert.deepEqual(auth.recentChineseGames(owner.user.id).map(game => game.id), ['nickname-fallback']);
+  } finally {
+    auth.close();
+  }
+});
+

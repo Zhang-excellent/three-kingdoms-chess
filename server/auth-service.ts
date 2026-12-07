@@ -603,10 +603,21 @@ export class AuthService {
     };
   }
 
+  userIdByNickname(nickname: string): string | null {
+    if (!nickname) return null;
+    const row = this.db.prepare('SELECT id FROM auth_users WHERE username_key = ?')
+      .get(usernameKey(nickname)) as unknown as { id: string } | undefined;
+    return row?.id ?? null;
+  }
+
   saveCompletedChineseGame(record: ArchivedChineseGameRecord): void {
     if (record.gameType !== 'chinese-chess' || record.finalGame.status !== 'finished'
       || record.endedAt < record.startedAt)
       throw new Error('只能保存已经结束且时间有效的中国象棋对局。');
+    const participants = record.participants.map(participant => ({
+      ...participant,
+      userId: participant.userId ?? this.userIdByNickname(participant.nickname),
+    }));
     this.db.exec('BEGIN IMMEDIATE');
     try {
       this.db.prepare(`INSERT OR IGNORE INTO game_records
@@ -614,7 +625,7 @@ export class AuthService {
          moves_json, events_json, final_state_json, final_pieces_json, end_reason, move_count, winner)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(record.id, record.gameType, record.roomCode, record.round, record.startedAt, record.endedAt,
-          record.rulesVersion, JSON.stringify(record.initialGame), JSON.stringify(record.participants),
+          record.rulesVersion, JSON.stringify(record.initialGame), JSON.stringify(participants),
           JSON.stringify(record.moves), JSON.stringify(record.events), JSON.stringify(record.finalGame),
           JSON.stringify(record.finalGame.pieces), record.endReason, record.moveCount, record.winner);
       const stored = this.db.prepare('SELECT id, game_type FROM game_records WHERE id = ?')
@@ -623,7 +634,7 @@ export class AuthService {
       this.db.prepare('DELETE FROM game_participants WHERE game_id = ?').run(record.id);
       const insertParticipant = this.db.prepare(`INSERT OR IGNORE INTO game_participants
         (game_id, user_id, player_id, nickname, faction, result, eliminated) VALUES (?, ?, ?, ?, ?, ?, 0)`);
-      for (const participant of record.participants) {
+      for (const participant of participants) {
         insertParticipant.run(record.id, participant.userId, participant.playerId, participant.nickname,
           participant.side, participant.result);
       }
@@ -723,9 +734,9 @@ export class AuthService {
           const participant = value as Record<string, unknown>;
           const playerId = typeof participant.playerId === 'string' ? participant.playerId : '';
           if (!playerId) continue;
-          const accountId = typeof participant.userId === 'string' && userIds.has(participant.userId)
-            ? participant.userId : null;
           const nickname = typeof participant.nickname === 'string' ? participant.nickname : '';
+          const accountId = (typeof participant.userId === 'string' && userIds.has(participant.userId)
+            ? participant.userId : null) ?? this.userIdByNickname(nickname);
           const faction = typeof participant.faction === 'string'
             ? participant.faction
             : typeof participant.side === 'string' ? participant.side : '';
