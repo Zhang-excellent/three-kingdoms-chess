@@ -6,7 +6,8 @@ export const CHINESE_EXHIBITION_DRAW_CP = 50;
 export const CHINESE_EXHIBITION_MAX_PLIES = 300;
 export const CHINESE_EXHIBITION_NEXT_DELAY_MS = 4000;
 export const CHINESE_EXHIBITION_MOVE_DELAY_MS = 2000;
-export const CHINESE_EXHIBITION_MATCH_GAMES = 2;
+export const CHINESE_EXHIBITION_RESULT_DELAY_MS = 5000;
+export const CHINESE_EXHIBITION_MATCH_GAMES = 1;
 
 export type ChineseExhibitionPhase = 'lobby' | 'playing' | 'finished';
 

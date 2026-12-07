@@ -24,6 +24,7 @@ import {
   CHINESE_EXHIBITION_MAX_PLIES,
   CHINESE_EXHIBITION_MOVE_DELAY_MS,
   CHINESE_EXHIBITION_NEXT_DELAY_MS,
+  CHINESE_EXHIBITION_RESULT_DELAY_MS,
 } from '../src/chinese-exhibition.ts';
 import type {
   ChineseExhibitionPhase,
@@ -285,7 +286,14 @@ export class ChineseExhibitionService {
     this.lastResult = { winner, reason, plies: this.game.history.length };
     this.version++;
     this.onChanged(this);
-    if (this.gamesPlayed >= this.totalGames) return;
+    if (this.gamesPlayed >= this.totalGames) {
+      if (this.nextTimer) clearTimeout(this.nextTimer);
+      this.nextTimer = setTimeout(() => {
+        this.nextTimer = null;
+        this.reset();
+      }, CHINESE_EXHIBITION_RESULT_DELAY_MS);
+      return;
+    }
     if (this.nextTimer) clearTimeout(this.nextTimer);
     this.nextTimer = setTimeout(() => {
       this.nextTimer = null;

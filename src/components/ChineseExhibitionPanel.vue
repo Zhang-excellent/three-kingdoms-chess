@@ -31,9 +31,9 @@ const blackInfo = computed(() => state.value?.blackTier ? TIERS[state.value.blac
 const score = computed(() => state.value?.score ?? { redWins: 0, blackWins: 0, draws: 0 });
 const statusText = computed(() => {
   if (!state.value) return '正在连接观战桌…';
-  if (state.value.matchOver) return '本次对局已结束，点击重新开赛继续观看';
+  if (state.value.matchOver) return '本局结束，正在返回选择软件界面';
   if (state.value.phase === 'playing') return state.value.thinking ? '软件正在计算…' : '对局进行中';
-  if (state.value.phase === 'finished') return '本局结束，即将自动开始下一局';
+  if (state.value.phase === 'finished') return '本局结束';
   if (state.value.redTier && state.value.blackTier) return '正在开始对局…';
   return '点击左右头像，为双方选择软件档位';
 });
@@ -43,6 +43,12 @@ const resultText = computed(() => {
   if (result.reason === 'draw' || result.reason === 'max-plies') return '本局和棋';
   if (result.winner) return `${chineseSideName(result.winner)}获胜`;
   return '本局结束';
+});
+const winnerInfo = computed(() => {
+  const winner = state.value?.lastResult?.winner;
+  if (!winner || !state.value) return null;
+  const tier = winner === 'red' ? state.value.redTier : state.value.blackTier;
+  return tier ? TIERS[tier] : null;
 });
 
 const px = (x: number) => 50 + x * 55;
@@ -87,18 +93,6 @@ async function chooseTier(tier: ChineseEngineTier): Promise<void> {
   else error.value = ack.error;
 }
 
-async function restartMatch(): Promise<void> {
-  const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-restart', {});
-  if (ack.ok) acceptState(ack.data);
-  else error.value = ack.error;
-}
-
-async function resetMatch(): Promise<void> {
-  const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-reset', {});
-  if (ack.ok) acceptState(ack.data);
-  else error.value = ack.error;
-}
-
 function openSocket(): void {
   connection.value = 'connecting';
   const config = socketIoConfig();
@@ -124,11 +118,10 @@ onBeforeUnmount(() => {
   <main class="exhibition-page" :data-connection="connection">
     <div class="exhibition-nav">
       <button class="plain-button" type="button" @click="emit('close')">← 返回棋桌</button>
-      <button v-if="state" class="tool-button" type="button" @click="resetMatch">重新选将</button>
     </div>
     <header class="exhibition-heading">
       <div><span class="eyebrow">AI BATTLE · WATCH ONLY</span><h1>软件大战 · 观战</h1></div>
-      <p>两位软件自动对弈，人类只观战。每局交换红黑，结束后自动开始下一局。</p>
+      <p>两位软件自动对弈，人类只观战。一局定胜负，结束后自动返回选择软件界面。</p>
     </header>
     <p v-if="!state" class="connection-note">{{ connection === 'online' ? '正在读取观战桌…' : '正在连接观战桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
@@ -168,7 +161,6 @@ onBeforeUnmount(() => {
         <span v-if="state.phase === 'finished'">{{ resultText }} · 共 {{ state.lastResult?.plies ?? 0 }} 手</span>
         <span v-else-if="game">第 {{ game.history.length }} 手</span>
         <span>已完成 {{ state.gamesPlayed }} / {{ state.totalGames }} 局</span>
-        <button v-if="state.matchOver" class="tool-button" type="button" @click="restartMatch">重新开赛</button>
       </p>
 
       <div v-if="game" class="exhibition-board-frame">
@@ -197,6 +189,14 @@ onBeforeUnmount(() => {
             <text :class="{ general: piece.kind === 'king' }" y="1">{{ chinesePieceName(piece) }}</text>
           </g>
         </svg>
+        <div v-if="state.phase === 'finished'" class="exhibition-result-overlay">
+          <div class="exhibition-result-card">
+            <img v-if="winnerInfo" :src="winnerInfo.avatar" :alt="winnerInfo.name">
+            <strong>{{ winnerInfo?.name ?? '和棋' }}</strong>
+            <span>{{ winnerInfo ? '获胜' : '双方和棋' }}</span>
+            <small>即将返回选择软件界面…</small>
+          </div>
+        </div>
       </div>
       <p v-else class="exhibition-waiting">双方选好档位后，对局会自动开始。</p>
     </template>
@@ -237,7 +237,13 @@ onBeforeUnmount(() => {
 .exhibition-tier small{color:#8b7b67;font-size:9px}
 .exhibition-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;color:#7e6e5b;font-size:11px}
 .exhibition-status strong{color:#5b4d3e;font-size:12px}
-.exhibition-board-frame{width:min(620px,100%);margin:0 auto;padding:5px;border:1px solid #b08c52;border-radius:12px;background:#c49e61;box-shadow:0 18px 35px #6b4f2712}
+.exhibition-board-frame{position:relative;width:min(620px,100%);margin:0 auto;padding:5px;border:1px solid #b08c52;border-radius:12px;background:#c49e61;box-shadow:0 18px 35px #6b4f2712}
+.exhibition-result-overlay{position:absolute;inset:5px;z-index:5;display:grid;place-items:center;border-radius:8px;background:#241c1566;backdrop-filter:blur(2px)}
+.exhibition-result-card{display:grid;justify-items:center;gap:5px;width:min(280px,84%);padding:20px 18px;border:1px solid #d6c5aa;border-radius:14px;background:#fffaf0f5;box-shadow:0 20px 50px #2d201345;text-align:center}
+.exhibition-result-card img{width:78px;height:78px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #f5e7ce,0 10px 22px #3a2a1729}
+.exhibition-result-card strong{font:700 24px/1.2 "Songti SC","SimSun",serif;color:#7f3e32}
+.exhibition-result-card span{color:#a1713f;font-size:14px;font-weight:700}
+.exhibition-result-card small{color:#8b7b67;font-size:10px}
 .exhibition-board{display:block;width:100%;height:auto}
 .exhibition-board .grid-lines line,.exhibition-board .grid-lines path{fill:none;stroke:#674d2f;stroke-width:1}
 .exhibition-board .coordinates text{text-anchor:middle;fill:#7b6240;font-size:10px}
