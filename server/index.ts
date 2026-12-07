@@ -17,6 +17,7 @@ let shuttingDown = false;
 const shutdown = () => {
   if (shuttingDown) return;
   shuttingDown = true;
+  server.chineseExhibition.dispose();
   for (const table of server.chineseTables) table.shutdown();
   server.io.close();
   httpServer.close(() => process.exit(0));

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'tests/.compiled-app.mts');
 const componentOutputs = [];
-for (const name of ['HomePage', 'LobbyPage', 'InvitePage', 'AuthDialog', 'MistReplayPanel', 'ChineseReplayPanel', 'OtherGamesPage', 'OtherGameTable', 'FiveSoldiersPage', 'HorseChessPage', 'ChineseChessPage', 'MistChessPage', 'BeastChessPage', 'BeastChessBoard', 'BeastChessPiece']) {
+for (const name of ['HomePage', 'LobbyPage', 'InvitePage', 'AuthDialog', 'MistReplayPanel', 'ChineseReplayPanel', 'OtherGamesPage', 'OtherGameTable', 'FiveSoldiersPage', 'HorseChessPage', 'ChineseChessPage', 'ChineseExhibitionPanel', 'MistChessPage', 'BeastChessPage', 'BeastChessBoard', 'BeastChessPiece']) {
   const sourcePath = resolve(root, 'src/components', `${name}.vue`);
   const componentSource = readFileSync(sourcePath, 'utf8');
   const component = parse(componentSource, { filename: `${name}.vue` });
@@ -19,6 +19,7 @@ for (const name of ['HomePage', 'LobbyPage', 'InvitePage', 'AuthDialog', 'MistRe
     .replaceAll("'../five-soldiers.ts'", "'../src/five-soldiers.ts'")
     .replaceAll("'../horse-chess.ts'", "'../src/horse-chess.ts'")
     .replaceAll("'../chinese-chess.ts'", "'../src/chinese-chess.ts'")
+    .replaceAll("'../chinese-exhibition.ts'", "'../src/chinese-exhibition.ts'")
     .replaceAll("'../mist-chess.ts'", "'../src/mist-chess.ts'")
     .replaceAll("'../mist-game-history.ts'", "'../src/mist-game-history.ts'")
     .replaceAll("'../chinese-game-history.ts'", "'../src/chinese-game-history.ts'")
@@ -29,6 +30,7 @@ for (const name of ['HomePage', 'LobbyPage', 'InvitePage', 'AuthDialog', 'MistRe
     .replaceAll("'../navigation.ts'", "'../src/navigation.ts'")
     .replaceAll("'../network-config.ts'", "'../src/network-config.ts'")
     .replaceAll("'./OtherGameTable.vue'", "'./.compiled-OtherGameTable.mts'")
+    .replaceAll("'./ChineseExhibitionPanel.vue'", "'./.compiled-ChineseExhibitionPanel.mts'")
     .replaceAll("'./MistReplayPanel.vue'", "'./.compiled-MistReplayPanel.mts'")
     .replaceAll("'./ChineseReplayPanel.vue'", "'./.compiled-ChineseReplayPanel.mts'")
     .replaceAll("'./BeastChessBoard.vue'", "'./.compiled-BeastChessBoard.mts'")
@@ -64,7 +66,7 @@ writeFileSync(output, result.content
   .replaceAll("'./useOnlineRoom.ts'", "'../src/useOnlineRoom.ts'"));
 let status = 1;
 try {
-  const run = spawnSync(process.execPath, ['--test', 'tests/audio.test.ts', 'tests/auth.test.ts', 'tests/beast-chess.test.ts', 'tests/beast-chess-service.test.ts', 'tests/beast-chess-socket.test.ts', 'tests/beast-chess-ui.test.ts', 'tests/board-view.test.ts', 'tests/chinese-chess.test.ts', 'tests/chinese-chess-uci.test.ts', 'tests/chinese-chess-service.test.ts', 'tests/chinese-chess-socket.test.ts', 'tests/chinese-chess-ui.test.ts', 'tests/chinese-game-history.test.ts', 'tests/chinese-engine-socket.test.ts', 'tests/chinese-engine-ui.test.ts', 'tests/pikafish-engine.test.ts', 'tests/five-soldiers.test.ts', 'tests/five-soldiers-service.test.ts', 'tests/five-soldiers-socket.test.ts', 'tests/five-soldiers-ui.test.ts', 'tests/game.test.ts', 'tests/game-history.test.ts', 'tests/game-record.test.ts', 'tests/game-replay.test.ts', 'tests/horse-chess.test.ts', 'tests/horse-chess-service.test.ts', 'tests/horse-chess-socket.test.ts', 'tests/horse-chess-ui.test.ts', 'tests/mist-chess.test.ts', 'tests/mist-chess-service.test.ts', 'tests/mist-chess-socket.test.ts', 'tests/mist-chess-ui.test.ts', 'tests/mist-game-history.test.ts', 'tests/navigation.test.ts', 'tests/network-config.test.ts', 'tests/online-client.test.ts', 'tests/online-ui.test.ts', 'tests/replay-ui.test.ts', 'tests/three-kingdoms-sim.test.ts', 'tests/ui.test.ts', 'tests/room-service.test.ts', 'tests/socket.test.ts'], {
+  const run = spawnSync(process.execPath, ['--test', 'tests/audio.test.ts', 'tests/auth.test.ts', 'tests/beast-chess.test.ts', 'tests/beast-chess-service.test.ts', 'tests/beast-chess-socket.test.ts', 'tests/beast-chess-ui.test.ts', 'tests/board-view.test.ts', 'tests/chinese-chess.test.ts', 'tests/chinese-chess-uci.test.ts', 'tests/chinese-chess-service.test.ts', 'tests/chinese-exhibition-service.test.ts', 'tests/chinese-chess-socket.test.ts', 'tests/chinese-chess-ui.test.ts', 'tests/chinese-game-history.test.ts', 'tests/chinese-engine-socket.test.ts', 'tests/chinese-engine-ui.test.ts', 'tests/pikafish-engine.test.ts', 'tests/five-soldiers.test.ts', 'tests/five-soldiers-service.test.ts', 'tests/five-soldiers-socket.test.ts', 'tests/five-soldiers-ui.test.ts', 'tests/game.test.ts', 'tests/game-history.test.ts', 'tests/game-record.test.ts', 'tests/game-replay.test.ts', 'tests/horse-chess.test.ts', 'tests/horse-chess-service.test.ts', 'tests/horse-chess-socket.test.ts', 'tests/horse-chess-ui.test.ts', 'tests/mist-chess.test.ts', 'tests/mist-chess-service.test.ts', 'tests/mist-chess-socket.test.ts', 'tests/mist-chess-ui.test.ts', 'tests/mist-game-history.test.ts', 'tests/navigation.test.ts', 'tests/network-config.test.ts', 'tests/online-client.test.ts', 'tests/online-ui.test.ts', 'tests/replay-ui.test.ts', 'tests/three-kingdoms-sim.test.ts', 'tests/ui.test.ts', 'tests/room-service.test.ts', 'tests/socket.test.ts'], {
     cwd: root, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test' },
   });
   status = run.status ?? 1;

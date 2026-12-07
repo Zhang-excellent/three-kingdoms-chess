@@ -7,6 +7,8 @@ import { RoomService, type InternalRoom } from './room-service.ts';
 import { FiveSoldiersService } from './five-soldiers-service.ts';
 import { HorseChessService } from './horse-chess-service.ts';
 import { ChineseChessService } from './chinese-chess-service.ts';
+import { ChineseExhibitionService } from './chinese-exhibition-service.ts';
+import type { ChineseExhibitionState } from '../src/chinese-exhibition.ts';
 import { BeastChessService } from './beast-chess-service.ts';
 import { MistChessService } from './mist-chess-service.ts';
 import { PikafishEngineClient, pikafishConfigFromEnv } from './pikafish-engine.ts';
@@ -33,6 +35,7 @@ export interface OnlineServerOptions {
   cookieSecure?: boolean;
   now?: () => number;
   chineseEngine?: ChineseEngineClient;
+  chineseExhibitionEngine?: ChineseEngineClient;
 }
 
 function authCookie(token: string, remember: boolean, secure: boolean, crossSite: boolean): string {
@@ -153,6 +156,12 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   const broadcastChinese = (service: ChineseChessService) => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
   };
+  const exhibitionEngine = options.chineseExhibitionEngine
+    ?? options.chineseEngine
+    ?? new PikafishEngineClient(pikafishConfigFromEnv());
+  const chineseExhibition = new ChineseExhibitionService(service => {
+    for (const item of service.views()) io.to(item.socketId).emit('chinese:exhibition-state', item.state);
+  }, exhibitionEngine);
   const mist = new MistChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('mist:state', item.state);
   }, 60_000, now, record => authService.saveCompletedMistGame(record));
@@ -566,6 +575,29 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         done(result.ack);
         if (result.changed) for (const item of horse.views()) io.to(item.socketId).emit('horse:state', item.state);
       } catch { horseInternalError(done); }
+    });
+    socket.on('chinese:exhibition-watch', (_payload: unknown, done: (ack: ChineseAck<ChineseExhibitionState>) => void) => {
+      if (typeof done !== 'function') return;
+      done({ ok: true, data: chineseExhibition.watch(socket.id) });
+    });
+    socket.on('chinese:exhibition-unwatch', (_payload: unknown, done: (ack: ChineseAck) => void) => {
+      if (typeof done !== 'function') return;
+      chineseExhibition.unwatch(socket.id);
+      done({ ok: true, data: undefined });
+    });
+    socket.on('chinese:exhibition-select', (payload: { side?: unknown; tier?: unknown }, done: (ack: ChineseAck<ChineseExhibitionState>) => void) => {
+      if (typeof done !== 'function') return;
+      const side = payload?.side;
+      const tier = payload?.tier;
+      if (side !== 'red' && side !== 'black') {
+        done({ ok: false, code: 'INVALID_SIDE', error: '请选择红方或黑方。' });
+        return;
+      }
+      if (tier !== 'master' && tier !== 'training' && tier !== 'beginner' && tier !== 'novice') {
+        done({ ok: false, code: 'INVALID_TIER', error: '请选择正确的软件档位。' });
+        return;
+      }
+      done({ ok: true, data: chineseExhibition.selectTier(side, tier) });
     });
     socket.on('chinese:tables', (_payload: unknown, done: (ack: ChineseAck<Array<ChineseState | null>>) => void) => {
       if (typeof done !== 'function') return;
@@ -1088,6 +1120,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
       } catch { internalError(done); }
     });
     socket.on('disconnect', () => {
+      chineseExhibition.unwatch(socket.id);
       broadcast(rooms.disconnect(socket.id));
       if (five.disconnect(socket.id)) for (const item of five.views()) io.to(item.socketId).emit('five:state', item.state);
       if (horse.disconnect(socket.id)) for (const item of horse.views()) io.to(item.socketId).emit('horse:state', item.state);
@@ -1097,5 +1130,5 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     });
   });
 
-  return { app, httpServer, io, rooms, five, horse, chinese, chineseTables, mist, beast, authService };
+  return { app, httpServer, io, rooms, five, horse, chinese, chineseTables, chineseExhibition, mist, beast, authService };
 }

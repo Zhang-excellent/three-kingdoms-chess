@@ -27,6 +27,7 @@ import { appRouteUrl } from '../navigation.ts';
 import { ChineseMoveSoundTracker, GameAudio, loadAudioSettings } from '../audio.ts';
 import type { AudioSettings } from '../audio.ts';
 import OtherGameTable from './OtherGameTable.vue';
+import ChineseExhibitionPanel from './ChineseExhibitionPanel.vue';
 
 const props = defineProps<{
   accountName: string | null;
@@ -79,6 +80,7 @@ const seatDialog = ref<HTMLDialogElement | null>(null);
 const engineDialog = ref<HTMLDialogElement | null>(null);
 const engineDialogSide = ref<ChineseSide | null>(null);
 const watching = ref(false), menuOpen = ref(false);
+const showExhibition = ref(false);
 const gameAudio = new GameAudio();
 const moveSoundTracker = new ChineseMoveSoundTracker();
 let socket: Socket | null = null;
@@ -666,14 +668,21 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <div v-if="showTableView" class="chinese-tables-grid">
+    <div v-if="showTableView && !showExhibition" class="chinese-tables-grid">
       <OtherGameTable v-for="(snapshot, index) in tableStates" :key="index"
         :title="index === 0 ? '一桌' : '二桌'" eyebrow="CHINESE CHESS"
         :phase="snapshot?.phase ?? 'lobby'" :players="snapshot?.players ?? []"
         :busy="busy || !snapshot" :show-count="false" :show-hint="false" compact
         @seat="side => chooseTableSeat(tableNumber(index), side)"
         @watch="chooseTableWatch(tableNumber(index))" />
+      <button class="software-battle-entry" type="button" @click="showExhibition = true">
+        <span class="software-battle-seal" aria-hidden="true">AI</span>
+        <span class="software-battle-copy"><strong>软件大战 · 观战</strong><small>四位软件自动对弈，红黑轮换，人类只观战</small></span>
+        <em>进入观战 →</em>
+      </button>
     </div>
+
+    <ChineseExhibitionPanel v-else-if="showExhibition" @close="showExhibition = false" />
 
     <template v-else>
     <button type="button" class="chinese-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide, engine: engineOn(topSide), manageable: canManageSeat(topSide) }]"
@@ -844,4 +853,11 @@ defineExpose({ leaveForNavigation, openSeat });
 .board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
 @media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
 .chinese-tables-grid{display:grid;gap:16px;width:min(760px,100%);margin:0 auto}
+.software-battle-entry{display:flex;align-items:center;gap:14px;width:100%;padding:13px 16px;border:1px solid #b6a080;border-radius:12px;background:linear-gradient(145deg,#fffdf8,#f4ead8);color:#4f4438;text-align:left;box-shadow:0 10px 24px #59432310}
+.software-battle-entry:hover{border-color:#9d7742;background:#fff8e9}
+.software-battle-seal{display:grid;place-items:center;width:42px;height:46px;flex:0 0 42px;border:1px solid #6e5430;border-radius:6px;background:#9b7338;color:#fff8e9;font:700 15px/1 "STKaiti","KaiTi",serif}
+.software-battle-copy{display:grid;gap:3px;flex:1;min-width:0}
+.software-battle-copy strong{font:700 16px/1.2 "Songti SC","SimSun",serif}
+.software-battle-copy small{color:#8b7b67;font-size:10px}
+.software-battle-entry em{color:#9b7441;font-size:12px;font-style:normal;white-space:nowrap}
 </style>
