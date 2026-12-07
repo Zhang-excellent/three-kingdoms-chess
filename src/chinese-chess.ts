@@ -82,6 +82,7 @@ export interface ChinesePlayerView {
 
 export interface ChineseState {
   gameId: typeof CHINESE_CHESS_GAME_ID;
+  table: 1 | 2;
   phase: ChinesePhase;
   version: number;
   round: number;

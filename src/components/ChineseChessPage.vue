@@ -45,12 +45,19 @@ const ENGINE_BEGINNER_AVATAR = 'images/yin-zhiping.png';
 const ENGINE_NOVICE_AVATAR = 'images/guo-xiaotian-weak.png';
 
 interface SavedSession { reconnectToken: string; playerId: string }
+type ChineseTable = 1 | 2;
 
-function loadSession(): SavedSession | null {
+const initialTable: ChineseTable = new URL(window.location.href).searchParams.get('table') === '2' ? 2 : 1;
+const table = ref<ChineseTable>(initialTable);
+const sessionStorageKey = (value: ChineseTable = table.value) =>
+  value === 1 ? CHINESE_CHESS_SESSION_KEY : `${CHINESE_CHESS_SESSION_KEY}:table2`;
+
+function loadSession(value: ChineseTable = table.value): SavedSession | null {
   try {
-    const value = JSON.parse(localStorage.getItem(CHINESE_CHESS_SESSION_KEY) || 'null') as Partial<SavedSession> | null;
-    return value && typeof value.reconnectToken === 'string' && typeof value.playerId === 'string'
-      ? value as SavedSession : null;
+    const raw = localStorage.getItem(sessionStorageKey(value));
+    const saved = JSON.parse(raw || 'null') as Partial<SavedSession> | null;
+    return saved && typeof saved.reconnectToken === 'string' && typeof saved.playerId === 'string'
+      ? saved as SavedSession : null;
   } catch { return null; }
 }
 
@@ -174,7 +181,7 @@ const chineseAudioSettings = computed<AudioSettings>(() => props.audioSettings ?
 function saveSession(receipt: ChineseReceipt): boolean {
   if (!receipt || receipt.gameId !== CHINESE_CHESS_GAME_ID || receipt.playerId !== receipt.state.selfId) return false;
   session.value = { reconnectToken: receipt.reconnectToken, playerId: receipt.playerId };
-  localStorage.setItem(CHINESE_CHESS_SESSION_KEY, JSON.stringify(session.value));
+  localStorage.setItem(sessionStorageKey(), JSON.stringify(session.value));
   state.value = receipt.state;
   inspected.value = receipt.state;
   selectedId.value = null;
@@ -187,11 +194,12 @@ function clearSession() {
   session.value = null;
   state.value = null;
   selectedId.value = null;
-  localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
+  localStorage.removeItem(sessionStorageKey());
+  if (table.value === 1) localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
 }
 
 function acceptState(next: ChineseState) {
-  if (!next || next.gameId !== CHINESE_CHESS_GAME_ID) return;
+  if (!next || next.gameId !== CHINESE_CHESS_GAME_ID || next.table !== table.value) return;
   if (session.value && next.selfId === session.value.playerId) {
     if (state.value && next.version < state.value.version) return;
     state.value = next;
@@ -250,7 +258,7 @@ function openSocket() {
   }
   connection.value = 'connecting';
   const config = socketIoConfig();
-  const options = { ...config.options, autoConnect: false, reconnection: true, forceNew: true };
+  const options = { ...config.options, autoConnect: false, reconnection: true, forceNew: true, query: { table: String(table.value) } };
   socket = config.origin ? io(config.origin, options) : io(options);
   socket.on('connect', () => { connection.value = 'online'; void recover(); });
   socket.on('disconnect', () => { connection.value = 'offline'; });
@@ -261,6 +269,25 @@ function openSocket() {
     error.value = '席位已在另一页面恢复，本页已停止联机。';
   });
   socket.connect();
+}
+
+function switchTable(value: ChineseTable) {
+  if (value === table.value || session.value || watching.value) return;
+  socket?.removeAllListeners();
+  socket?.disconnect();
+  socket = null;
+  table.value = value;
+  session.value = loadSession(value);
+  state.value = null;
+  inspected.value = null;
+  selectedId.value = null;
+  error.value = '';
+  notice.value = '';
+  boardNotice.value = '';
+  const url = new URL(window.location.href);
+  url.searchParams.set('table', String(value));
+  window.history.replaceState(null, '', url);
+  openSocket();
 }
 
 function openSeat(side: ChineseSide) {
@@ -585,7 +612,13 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="中国象棋" eyebrow="CHINESE CHESS"
+    <div v-if="showTableView" class="chinese-table-switch" role="group" aria-label="选择中国象棋棋桌">
+      <button type="button" :class="{ active: table === 1 }" @click="switchTable(1)">一桌</button>
+      <button type="button" :class="{ active: table === 2 }" @click="switchTable(2)">二桌</button>
+    </div>
+
+    <OtherGameTable v-if="showTableView" title="中国象棋"
+      :eyebrow="table === 1 ? 'CHINESE CHESS · 一桌' : 'CHINESE CHESS · 二桌'"
       :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
       @seat="openSeat" @watch="openSpectator" />
 
@@ -757,4 +790,8 @@ defineExpose({ leaveForNavigation, openSeat });
 .board-result-card small{color:#7e6b54;font-size:12px;line-height:1.7}
 .board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
 @media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
+.chinese-table-switch{display:flex;gap:8px;justify-content:center;width:min(660px,100%);margin:0 auto 12px}
+.chinese-table-switch button{min-width:88px;min-height:38px;border:1px solid #d2c1a7;border-radius:8px;background:#fffaf0;color:#6f5b42;font-size:12px;font-weight:600}
+.chinese-table-switch button.active{border-color:#a64b3c;background:#a64b3c;color:#fff6e6}
+.chinese-table-switch button:hover:not(.active){border-color:#a8834d;background:#f7efe2}
 </style>

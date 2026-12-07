@@ -144,9 +144,15 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     for (const item of service.views()) io.to(item.socketId).emit('horse:state', item.state);
   }, 60_000, now);
   const pikafish = options.chineseEngine ?? new PikafishEngineClient(pikafishConfigFromEnv());
-  const chinese = new ChineseChessService(service => {
+  const chineseTables = ([1, 2] as const).map(table => new ChineseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
-  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record));
+  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record), table));
+  const chinese = chineseTables[0];
+  const chineseFor = (value: unknown): ChineseChessService =>
+    value === 2 || value === '2' ? chineseTables[1] : chineseTables[0];
+  const broadcastChinese = (service: ChineseChessService) => {
+    for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
+  };
   const mist = new MistChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('mist:state', item.state);
   }, 60_000, now, record => authService.saveCompletedMistGame(record));
@@ -310,6 +316,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   app.get('/three-chess/{*path}', sendIndex);
 
   io.on('connection', socket => {
+    const chinese = chineseFor(socket.handshake.query.table);
     const currentUser = (): AuthUser | null => {
       const user = authService.authenticate(cookieToken(socket.handshake.headers.cookie));
       rooms.setSocketAccount(socket.id, user?.id ?? null, user?.avatarUrl ?? null);
@@ -1082,5 +1089,5 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     });
   });
 
-  return { app, httpServer, io, rooms, five, horse, chinese, mist, beast, authService };
+  return { app, httpServer, io, rooms, five, horse, chinese, chineseTables, mist, beast, authService };
 }

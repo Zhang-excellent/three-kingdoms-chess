@@ -297,6 +297,27 @@ test('training tier is fixed for the game and passed to the engine', async () =>
   } finally { service.dispose(); }
 });
 
+test('two Chinese tables keep independent seats and state', () => {
+  const first = new ChineseChessService(() => undefined, 60_000, Date.now, null, () => undefined, 1);
+  const second = new ChineseChessService(() => undefined, 60_000, Date.now, null, () => undefined, 2);
+  try {
+    const red = first.join('Table One', 'red', 'table-one');
+    const black = second.join('Table Two', 'black', 'table-two');
+    assert.equal(red.ok, true);
+    assert.equal(black.ok, true);
+    const one = first.inspect();
+    const two = second.inspect();
+    if (!one.ok || !two.ok) assert.fail('inspect failed');
+    assert.equal(one.data.table, 1);
+    assert.equal(two.data.table, 2);
+    assert.deepEqual(one.data.players.map(player => player.nickname), ['Table One']);
+    assert.deepEqual(two.data.players.map(player => player.nickname), ['Table Two']);
+  } finally {
+    first.dispose();
+    second.dispose();
+  }
+});
+
 test('a human seat, including a disconnect grace seat, wins the race against Pikafish', () => {
   const engine = new FakeEngine();
   const service = new ChineseChessService(() => undefined, 60_000, Date.now, engine);

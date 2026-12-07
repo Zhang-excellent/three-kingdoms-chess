@@ -82,6 +82,7 @@ export class ChineseChessService {
   private readonly now: () => number;
   private readonly engine: ChineseEngineClient | null;
   private readonly onCompleted: (record: ArchivedChineseGameRecord) => void;
+  private readonly table: 1 | 2;
   private phase: ChinesePhase = 'lobby';
   private version = 1;
   private round = 1;
@@ -109,12 +110,14 @@ export class ChineseChessService {
   constructor(onChanged: (service: ChineseChessService) => void,
     disconnectGraceMs = 60_000, now: () => number = Date.now,
     engine: ChineseEngineClient | null = null,
-    onCompleted: (record: ArchivedChineseGameRecord) => void = () => undefined) {
+    onCompleted: (record: ArchivedChineseGameRecord) => void = () => undefined,
+    table: 1 | 2 = 1) {
     this.onChanged = onChanged;
     this.disconnectGraceMs = disconnectGraceMs;
     this.now = now;
     this.engine = engine;
     this.onCompleted = onCompleted;
+    this.table = table;
   }
 
   setSocketAccount(socketId: string, accountId: string | null, avatar: string | null = null): void {
@@ -645,6 +648,7 @@ export class ChineseChessService {
     }));
     return {
       gameId: CHINESE_CHESS_GAME_ID,
+      table: this.table,
       phase: this.phase,
       version: this.version,
       round: this.round,
