@@ -843,6 +843,5 @@ defineExpose({ leaveForNavigation, openSeat });
 .board-result-card small{color:#7e6b54;font-size:12px;line-height:1.7}
 .board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
 @media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
-.chinese-tables-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-@media(max-width:980px){.chinese-tables-grid{grid-template-columns:1fr}}
+.chinese-tables-grid{display:grid;gap:16px;width:min(760px,100%);margin:0 auto}
 </style>
