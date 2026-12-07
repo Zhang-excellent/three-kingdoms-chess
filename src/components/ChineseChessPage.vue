@@ -49,6 +49,9 @@ type ChineseTable = 1 | 2;
 
 const initialTable: ChineseTable = new URL(window.location.href).searchParams.get('table') === '2' ? 2 : 1;
 const table = ref<ChineseTable>(initialTable);
+const tableNumber = (index: number): ChineseTable => index === 0 ? 1 : 2;
+const tableStates = ref<Array<ChineseState | null>>([null, null]);
+let tablePollTimer: ReturnType<typeof setInterval> | null = null;
 const sessionStorageKey = (value: ChineseTable = table.value) =>
   value === 1 ? CHINESE_CHESS_SESSION_KEY : `${CHINESE_CHESS_SESSION_KEY}:table2`;
 
@@ -260,7 +263,7 @@ function openSocket() {
   const config = socketIoConfig();
   const options = { ...config.options, autoConnect: false, reconnection: true, forceNew: true, query: { table: String(table.value) } };
   socket = config.origin ? io(config.origin, options) : io(options);
-  socket.on('connect', () => { connection.value = 'online'; void recover(); });
+  socket.on('connect', () => { connection.value = 'online'; void recover(); void loadTableStates(); });
   socket.on('disconnect', () => { connection.value = 'offline'; });
   socket.on('connect_error', () => { connection.value = 'offline'; });
   socket.on('chinese:state', acceptState);
@@ -271,8 +274,19 @@ function openSocket() {
   socket.connect();
 }
 
-function switchTable(value: ChineseTable) {
-  if (value === table.value || session.value || watching.value) return;
+async function loadTableStates() {
+  if (!socket?.connected) return;
+  const ack = await emitAck<Array<ChineseState | null>>('chinese:tables', {});
+  if (!ack.ok) return;
+  tableStates.value = ack.data;
+  if (watching.value) {
+    const snapshot = tableStates.value[table.value - 1];
+    if (snapshot) inspected.value = snapshot;
+  }
+}
+
+async function selectTable(value: ChineseTable) {
+  if (value === table.value) return;
   socket?.removeAllListeners();
   socket?.disconnect();
   socket = null;
@@ -288,6 +302,40 @@ function switchTable(value: ChineseTable) {
   url.searchParams.set('table', String(value));
   window.history.replaceState(null, '', url);
   openSocket();
+  await ensureConnected();
+}
+
+async function chooseTableSeat(value: ChineseTable, side: ChineseSide) {
+  if (session.value) return;
+  await selectTable(value);
+  if (!(await ensureConnected())) {
+    error.value = '尚未连接服务器，请稍后重试。';
+    return;
+  }
+  await loadTableStates();
+  const snapshot = tableStates.value[value - 1];
+  if (!snapshot) {
+    error.value = '棋桌暂时不可用，请稍后重试。';
+    return;
+  }
+  inspected.value = snapshot;
+  openSeat(side);
+}
+
+async function chooseTableWatch(value: ChineseTable) {
+  if (session.value) return;
+  await selectTable(value);
+  if (!(await ensureConnected())) {
+    error.value = '尚未连接服务器，请稍后重试。';
+    return;
+  }
+  const snapshot = tableStates.value[value - 1];
+  if (!snapshot || snapshot.phase === 'lobby') return;
+  inspected.value = snapshot;
+  watching.value = true;
+  selectedId.value = null;
+  void loadTableStates();
+  void emitAck<ChineseState>('chinese:watch', {});
 }
 
 function openSeat(side: ChineseSide) {
@@ -592,9 +640,15 @@ watch([() => props.accountName, () => props.accountAvatar], ([name], [previousNa
   }
 });
 
-onMounted(openSocket);
+onMounted(() => {
+  openSocket();
+  tablePollTimer = setInterval(() => {
+    if (showTableView.value || watching.value) void loadTableStates();
+  }, 2500);
+});
 onBeforeUnmount(() => {
   if (boardNoticeTimer) clearTimeout(boardNoticeTimer);
+  if (tablePollTimer) clearInterval(tablePollTimer);
   socket?.removeAllListeners();
   socket?.disconnect();
   socket = null;
@@ -607,20 +661,19 @@ defineExpose({ leaveForNavigation, openSeat });
 <template>
   <main class="chinese-page" :data-connection="connection">
     <div class="chinese-page-nav"><button class="plain-button" type="button" @click="emit('other')">← 其他玩法</button><span v-if="myPlayer" class="chinese-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span></div>
-    <header class="chinese-heading"><div><span class="eyebrow">CHINESE CHESS</span><h1>中国象棋</h1></div><p>九路十线、三十二子。红方先行，将军必须应对，将死或困毙即获胜。</p></header>
+    <header class="chinese-heading"><div><span class="eyebrow">CHINESE CHESS</span><h1>中国象棋</h1></div></header>
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <div v-if="showTableView" class="chinese-table-switch" role="group" aria-label="选择中国象棋棋桌">
-      <button type="button" :class="{ active: table === 1 }" @click="switchTable(1)">一桌</button>
-      <button type="button" :class="{ active: table === 2 }" @click="switchTable(2)">二桌</button>
+    <div v-if="showTableView" class="chinese-tables-grid">
+      <OtherGameTable v-for="(snapshot, index) in tableStates" :key="index"
+        :title="index === 0 ? '一桌' : '二桌'" eyebrow="CHINESE CHESS"
+        :phase="snapshot?.phase ?? 'lobby'" :players="snapshot?.players ?? []"
+        :busy="busy || !snapshot" :show-count="false" :show-hint="false" compact
+        @seat="side => chooseTableSeat(tableNumber(index), side)"
+        @watch="chooseTableWatch(tableNumber(index))" />
     </div>
-
-    <OtherGameTable v-if="showTableView" title="中国象棋"
-      :eyebrow="table === 1 ? 'CHINESE CHESS · 一桌' : 'CHINESE CHESS · 二桌'"
-      :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
-      @seat="openSeat" @watch="openSpectator" />
 
     <template v-else>
     <button type="button" class="chinese-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide, engine: engineOn(topSide), manageable: canManageSeat(topSide) }]"
@@ -790,8 +843,6 @@ defineExpose({ leaveForNavigation, openSeat });
 .board-result-card small{color:#7e6b54;font-size:12px;line-height:1.7}
 .board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
 @media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
-.chinese-table-switch{display:flex;gap:8px;justify-content:center;width:min(660px,100%);margin:0 auto 12px}
-.chinese-table-switch button{min-width:88px;min-height:38px;border:1px solid #d2c1a7;border-radius:8px;background:#fffaf0;color:#6f5b42;font-size:12px;font-weight:600}
-.chinese-table-switch button.active{border-color:#a64b3c;background:#a64b3c;color:#fff6e6}
-.chinese-table-switch button:hover:not(.active){border-color:#a8834d;background:#f7efe2}
+.chinese-tables-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:980px){.chinese-tables-grid{grid-template-columns:1fr}}
 </style>

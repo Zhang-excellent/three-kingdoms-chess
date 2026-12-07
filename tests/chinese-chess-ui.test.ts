@@ -54,9 +54,9 @@ test('Chinese chess opens as one table, seats players by avatar, starts after bo
   const red = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => red.unmount());
 
-  assert.equal(red.findAll('.game-table-seat').length, 2);
+  assert.equal(red.findAll('.game-table-seat').length, 4);
   assert.equal(red.findAll('.chinese-piece').length, 0);
-  assert.match(red.get('.game-table-center').text(), /中国象棋/);
+  assert.match(red.get('.game-table-center').text(), /一桌|二桌/);
 
   await waitUntil(() => red.get('.chinese-page').attributes('data-connection') === 'online', `red did not connect: ${red.text()}`);
   await waitUntil(() => !(red.get('.game-table-seat.red').element as HTMLButtonElement).disabled, 'red table seat did not become available');
@@ -75,7 +75,7 @@ test('Chinese chess opens as one table, seats players by avatar, starts after bo
   localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
   const black = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => black.unmount());
-  assert.equal(black.findAll('.game-table-seat').length, 2);
+  assert.equal(black.findAll('.game-table-seat').length, 4);
   assert.equal(black.findAll('.chinese-piece').length, 0);
   await waitUntil(() => black.get('.chinese-page').attributes('data-connection') === 'online', `black did not connect: ${black.text()}`);
   await waitUntil(() => black.get('.game-table-seat.red').text().includes('中国象棋红游客'), 'black did not receive occupied red seat');

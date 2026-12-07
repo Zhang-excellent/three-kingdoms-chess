@@ -567,6 +567,14 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         if (result.changed) for (const item of horse.views()) io.to(item.socketId).emit('horse:state', item.state);
       } catch { horseInternalError(done); }
     });
+    socket.on('chinese:tables', (_payload: unknown, done: (ack: ChineseAck<Array<ChineseState | null>>) => void) => {
+      if (typeof done !== 'function') return;
+      const tables = chineseTables.map(service => {
+        const snapshot = service.inspect();
+        return snapshot.ok ? snapshot.data : null;
+      });
+      done({ ok: true, data: tables });
+    });
     socket.on('chinese:inspect', (_payload: unknown, done: (ack: ChineseAck<ChineseState>) => void) => {
       if (typeof done !== 'function') return;
       try {
