@@ -78,7 +78,7 @@ const occupiedCount = computed(() => props.players.length);
         <small v-if="!minimal">{{ statusText }}</small>
       </button>
     </div>
-    <p v-if="showHint" class="game-table-hint">{{ phase === 'lobby' ? '点击左右头像选择阵营并入座；入座后再进入棋盘。'
+    <p v-if="showHint && !minimal" class="game-table-hint">{{ phase === 'lobby' ? '点击左右头像选择阵营并入座；入座后再进入棋盘。'
       : watchEnabled === false ? '迷雾象棋第一版关闭观战；对局双方刷新或断线后仍会恢复各自视野。'
       : '对局已经开始，请点击中间桌子进入旁观。' }}</p>
   </section>

@@ -130,10 +130,6 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
   <main class="lobby-page" :class="{ 'friend-lobby-page': mode === 'friends' }">
     <div class="lobby-page-nav">
       <button class="plain-button" @click="emit('home')">← 返回首页</button>
-      <div class="lobby-tabs" aria-label="联机入口">
-        <button :class="{ active: mode === 'public' }" @click="mode !== 'public' && emit('switchPublic')">公开大厅</button>
-        <button :class="{ active: mode === 'friends' }" @click="mode !== 'friends' && emit('switchFriends')">好友组局</button>
-      </div>
     </div>
 
     <header class="lobby-page-heading" :class="{ 'friend-page-heading': mode === 'friends' }">
@@ -156,9 +152,7 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
         </header>
         <div class="friend-task-fields">
           <label>昵称：<input :value="effectiveNickname" maxlength="16" autocomplete="nickname" :readonly="!!accountName" @input="emit('updateNickname', ($event.target as HTMLInputElement).value)"></label>
-          <span v-if="accountName" class="friend-field-note">使用账号昵称</span>
           <label>房间号：<input :value="createCode" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" aria-label="创建房间号" placeholder="例如 001234" :class="{ 'is-invalid': createRoomInvalid }" :aria-invalid="createRoomInvalid ? 'true' : undefined" @input="emit('updateCreateCode', ($event.target as HTMLInputElement).value.replace(/[^0-9]/g, ''))"></label>
-          <span class="friend-field-note">6 位数字，前导零会保留</span>
         </div>
         <label class="lobby-listed-option friend-checkbox"><input type="checkbox" :checked="listed" @change="emit('updateListed', ($event.target as HTMLInputElement).checked)"><span>在大厅展示这个房间</span></label>
         <button class="primary-button friend-primary-action" type="submit" :disabled="busy || !online || hasRoom">创建房间</button>
@@ -171,9 +165,7 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
         </header>
         <div class="friend-task-fields">
           <label>房间号：<input :value="joinCode" maxlength="6" inputmode="numeric" autocomplete="off" aria-label="加入房间号" placeholder="输入 6 位房间号" :class="{ 'is-invalid': joinRoomInvalid }" :aria-invalid="joinRoomInvalid ? 'true' : undefined" @input="emit('updateJoinCode', ($event.target as HTMLInputElement).value.toUpperCase())"></label>
-          <span class="friend-field-note">输入房主分享的 6 位数字房间号</span>
         </div>
-        <p class="friend-join-hint">对局已经开始时仍可进入观战。</p>
         <div class="lobby-join-actions">
           <button class="primary-button friend-primary-action" type="submit" :disabled="busy || !online || hasRoom">加入房间</button>
           <button class="tool-button friend-secondary-action" type="button" :disabled="busy || !online || hasRoom" @click="emit('watch')">观战</button>
@@ -239,15 +231,6 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
         </article>
       </div>
       <p v-if="!loaded" class="club-loading">正在连接棋社…</p>
-    </section>
-
-    <section v-else class="friend-flow-note">
-      <h2>组局流程</h2>
-      <ol>
-        <li><span aria-hidden="true">壹</span><p>创建 6 位数字房间，并决定是否在大厅公开展示。</p></li>
-        <li><span aria-hidden="true">贰</span><p>把房间号或邀请链接发给两位朋友。</p></li>
-        <li><span aria-hidden="true">叁</span><p>三人分别选择魏、蜀、吴并准备，随后自动开局。</p></li>
-      </ol>
     </section>
 
     <dialog ref="tableDialog" class="lobby-seat-dialog">

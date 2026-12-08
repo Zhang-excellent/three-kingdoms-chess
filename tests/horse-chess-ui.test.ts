@@ -74,7 +74,8 @@ test('Horse Chess opens as one table, seats by avatar, starts after both ready, 
   assert.equal(black.findAll('.game-table-seat').length, 2);
   assert.equal(black.findAll('.horse-piece').length, 0);
   await waitUntil(() => black.get('.horse-page').attributes('data-connection') === 'online', 'black did not connect');
-  await waitUntil(() => black.get('.game-table-seat.red').text().includes('马棋红游客'), 'black did not receive red seat');
+  await waitUntil(() => black.get('.game-table-seat.red').attributes('aria-label')?.includes('马棋红游客') === true,
+    'black did not receive red seat');
   assert.ok(black.get('.game-table-seat.red').classes().includes('occupied'));
   assert.equal((black.get('.game-table-seat.red').element as HTMLButtonElement).disabled, true);
   await enterGuestSeat(black, '.game-table-seat.black', '马棋黑游客');

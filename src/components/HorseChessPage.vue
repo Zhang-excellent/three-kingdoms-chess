@@ -445,17 +445,16 @@ defineExpose({ leaveForNavigation, openSeat });
       <span v-if="myPlayer" class="horse-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span>
     </div>
     <header class="horse-heading">
-      <div><span class="eyebrow">NINE HORSES</span><h1>马棋</h1></div>
-      <p>双方各九马。马走日且受马腿阻挡，先踏入对方中央帅位的一方获胜。</p>
+      <div><h1>马棋</h1></div>
     </header>
 
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="马棋" eyebrow="NINE HORSES"
+    <OtherGameTable v-if="showTableView" title="马棋" eyebrow=""
       :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
-      @seat="openSeat" @watch="openSpectator" />
+      minimal @seat="openSeat" @watch="openSpectator" />
 
     <template v-else>
     <article class="horse-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide }]">

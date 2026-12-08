@@ -453,19 +453,17 @@ defineExpose({ leaveForNavigation, openSeat });
 
     <header class="five-heading">
       <div>
-        <span class="eyebrow">FIVE SOLDIERS</span>
         <h1>五兵联盟</h1>
       </div>
-      <p>五兵红方每回合连续两步，对阵每回合一步的标准黑方。抢先将帅即可获胜。</p>
     </header>
 
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="五兵联盟" eyebrow="FIVE SOLDIERS"
+    <OtherGameTable v-if="showTableView" title="五兵联盟" eyebrow=""
       :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
-      @seat="openSeat" @watch="openSpectator" />
+      minimal @seat="openSeat" @watch="openSpectator" />
 
     <template v-else>
     <article class="five-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide }]">
