@@ -605,7 +605,7 @@ defineExpose({ leaveForNavigation, openSeat });
     </nav>
 
     <header class="beast-heading">
-      <div><span>JUNGLE CHESS</span><h1>斗兽棋</h1></div>
+      <div><h1>斗兽棋</h1></div>
     </header>
 
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">
@@ -614,10 +614,10 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="斗兽棋" eyebrow="JUNGLE CHESS"
+    <OtherGameTable v-if="showTableView" title="斗兽棋" eyebrow=""
       :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []"
       :busy="busy || !roomState" :side-names="{ red: '下方', black: '上方' }"
-      @seat="openSeat" @watch="openSpectator" />
+      minimal @seat="openSeat" @watch="openSpectator" />
 
     <template v-else>
       <article class="beast-table-seat upper" :class="[topSeat, { ready: topPlayer?.ready, active: roomState?.phase === 'playing' && game.turn === beastSeatToGameSide(topSeat) }]">

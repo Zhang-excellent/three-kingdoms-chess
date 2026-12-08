@@ -114,7 +114,7 @@ onUnmounted(() => {
 const saveAvailable = ref(storageUsable), compatibilityWarning = ref(requiresNewGame);
 const online = useOnlineRoom();
 const initialRoute = parseAppRoute(location.href), page = ref<AppPage>(initialRoute.page);
-const showSiteFooter = computed(() => page.value !== 'home' && page.value !== 'chinese');
+const showSiteFooter = computed(() => page.value === 'local' || page.value === 'room' || page.value === 'spectate');
 const requestedRoomCode = ref(initialRoute.roomCode), lobbyListed = ref(true);
 const { mode, nickname, createCode, joinCode, room, self, connection, error: onlineError, busy: onlineBusy,
   spectating, watchCode, watchingCode, hasSession, savedRoomCode, lobbyRooms, lobbyLoaded,

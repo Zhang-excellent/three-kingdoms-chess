@@ -525,15 +525,15 @@ defineExpose({ leaveForNavigation, openSeat });
       <span v-if="myPlayer" class="mist-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span>
     </div>
     <header class="mist-heading">
-      <div><span class="eyebrow">FOG CHINESE CHESS</span><h1>迷雾象棋</h1></div>
+      <div><h1>迷雾象棋</h1></div>
     </header>
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="迷雾象棋" eyebrow="FOG CHINESE CHESS"
+    <OtherGameTable v-if="showTableView" title="迷雾象棋" eyebrow=""
       :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
-      @seat="openSeat" @watch="openSpectator" />
+      minimal @seat="openSeat" @watch="openSpectator" />
 
     <template v-else>
       <article class="mist-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide }]">

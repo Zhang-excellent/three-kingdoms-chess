@@ -79,7 +79,8 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   const black = mount(MistChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => black.unmount());
   await waitUntil(() => black.get('.mist-page').attributes('data-connection') === 'online', `black did not connect: ${black.text()}`);
-  await waitUntil(() => black.get('.game-table-seat.red').text().includes('迷雾红游客'), 'black did not receive occupied red seat');
+  await waitUntil(() => black.get('.game-table-seat.red').attributes('aria-label')?.includes('迷雾红游客') === true,
+    'black did not receive occupied red seat');
   await enterGuestSeat(black, '.game-table-seat.black', '迷雾黑游客');
   assert.equal(black.findAll('.mist-piece').length, 18);
   assert.equal(black.findAll('.mist-piece.black').length, 16);
@@ -105,8 +106,9 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   const visitor = mount(MistChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => visitor.unmount());
   await waitUntil(() => visitor.get('.mist-page').attributes('data-connection') === 'online', `visitor did not connect: ${visitor.text()}`);
-  await waitUntil(() => visitor.get('.game-table-center').text().includes('点击桌子观战'), 'visitor did not see spectator entry');
-  assert.equal((visitor.get('.game-table-center').element as HTMLButtonElement).disabled, false);
+  await waitUntil(() => (visitor.get('.game-table-center').element as HTMLButtonElement).disabled === false,
+    'visitor did not see spectator entry');
+  assert.match(visitor.get('.game-table-center').attributes('aria-label') ?? '', /点击观战/);
   assert.equal(visitor.findAll('.mist-piece').length, 0);
   await visitor.get('.game-table-center').trigger('click');
   await waitUntil(() => visitor.findAll('.mist-piece').length === 32, 'spectator did not receive the full board');

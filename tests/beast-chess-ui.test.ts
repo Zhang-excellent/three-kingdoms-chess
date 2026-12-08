@@ -90,7 +90,8 @@ test('Beast Chess joins one table by seat, starts after both ready, moves in syn
   const upper = mount(BeastChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => upper.unmount());
   await waitUntil(() => upper.get('.beast-page').attributes('data-connection') === 'online', 'upper did not connect');
-  await waitUntil(() => upper.get('.game-table-seat.red').text().includes('斗兽下方'), 'upper did not receive lower seat');
+  await waitUntil(() => upper.get('.game-table-seat.red').attributes('aria-label')?.includes('斗兽下方') === true,
+    'upper did not receive lower seat');
   assert.ok(upper.get('.game-table-seat.red').classes().includes('occupied'));
   await enterGuestSeat(upper, '.game-table-seat.black', '斗兽上方');
   assert.match(upper.get('.beast-side-chip').text(), /上方/);
