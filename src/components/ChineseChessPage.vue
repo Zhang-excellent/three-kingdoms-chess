@@ -663,7 +663,7 @@ defineExpose({ leaveForNavigation, openSeat });
 <template>
   <main class="chinese-page" :data-connection="connection">
     <div class="chinese-page-nav"><button class="plain-button" type="button" @click="emit('other')">← 其他玩法</button><span v-if="myPlayer" class="chinese-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span></div>
-    <header class="chinese-heading"><div><span class="eyebrow">CHINESE CHESS</span><h1>中国象棋</h1></div></header>
+    <header class="chinese-heading"><div><h1>中国象棋</h1></div></header>
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
@@ -677,7 +677,6 @@ defineExpose({ leaveForNavigation, openSeat });
       <button class="software-battle-entry" type="button" @click="showExhibition = true">
         <span class="software-battle-seal" aria-hidden="true">AI</span>
         <span class="software-battle-copy"><strong>软件大战 · 观战</strong></span>
-        <em>进入观战 →</em>
       </button>
     </div>
 

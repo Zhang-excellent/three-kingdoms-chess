@@ -40,7 +40,7 @@ const seatLabel = (side: Side) => {
       :aria-label="seatLabel(side)" :title="playerFor(side)?.nickname ?? (side === 'red' ? '红方空位' : '黑方空位')"
       @click="emit('seat', side)">
       <img v-if="avatarFor(side)" :src="avatarFor(side)!" alt="">
-      <span v-else class="table-avatar-placeholder" aria-hidden="true"></span>
+      <span v-else class="table-avatar-empty" aria-hidden="true"></span>
     </button>
 
     <button class="game-table-center" type="button" :class="{ active: phase === 'playing', finished: phase === 'finished' }"
@@ -59,8 +59,7 @@ const seatLabel = (side: Side) => {
 .game-table-seat.black{grid-column:3;grid-row:1}
 .game-table-center{grid-column:2;grid-row:1}
 .game-table-seat img{width:100%;height:100%;object-fit:cover;border-radius:7px}
-.table-avatar-placeholder{position:relative;width:34px;height:40px;border-radius:48% 48% 40% 40%;background:#b9ab99;opacity:.8}
-.table-avatar-placeholder::before{content:"";position:absolute;left:50%;top:-18px;width:24px;height:24px;border-radius:50%;background:inherit;transform:translateX(-50%)}
+.table-avatar-empty{display:block;width:100%;height:100%;border-radius:8px;background:#cbbca8}
 .game-table-center{position:relative;display:grid;place-items:center;height:78px;min-width:0;border:2px solid #b9945c;border-radius:10px;background:linear-gradient(145deg,#dfc79d,#cfb184);box-shadow:inset 0 0 0 3px #f8eedb66,0 5px 12px #6b4f2720;color:#8a6332;overflow:hidden}
 .game-table-center::before{content:"";position:absolute;width:58px;height:58px;border:2px solid #a985522e;border-radius:50%}
 .game-table-center:disabled{cursor:default;opacity:.9}
@@ -71,8 +70,6 @@ const seatLabel = (side: Side) => {
 @media(max-width:640px){
   .chinese-table-row{grid-template-columns:54px minmax(0,1fr) 54px;gap:10px;padding:9px 12px;border-radius:13px}
   .game-table-seat{width:54px;height:54px;border-radius:10px}
-  .table-avatar-placeholder{width:27px;height:32px}
-  .table-avatar-placeholder::before{top:-14px;width:19px;height:19px}
   .game-table-center{height:64px}
   .game-table-center::before{width:46px;height:46px}
   .table-number{font-size:27px}

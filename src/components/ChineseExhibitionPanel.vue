@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { io, type Socket } from 'socket.io-client';
-import { chinesePieceName, chineseSideName } from '../chinese-chess.ts';
+import { chinesePieceName } from '../chinese-chess.ts';
 import type { ChineseAck, ChineseEngineTier, ChineseGame, ChineseSide } from '../chinese-chess.ts';
 import { CHINESE_EXHIBITION_ID } from '../chinese-exhibition.ts';
 import type { ChineseExhibitionState } from '../chinese-exhibition.ts';
@@ -9,12 +9,12 @@ import { socketIoConfig } from '../network-config.ts';
 
 const emit = defineEmits<{ close: [] }>();
 
-interface TierInfo { name: string; label: string; avatar: string }
+interface TierInfo { name: string; avatar: string }
 const TIERS: Record<ChineseEngineTier, TierInfo> = {
-  master: { name: '东邪-黄药师', label: '特级大师', avatar: 'images/huang-yaoshi.png' },
-  training: { name: '长春子-丘处机', label: '大师', avatar: 'images/qiuchuji.png' },
-  beginner: { name: '尹志平', label: '二级运动员', avatar: 'images/yin-zhiping.png' },
-  novice: { name: '郭啸天', label: '爱好者', avatar: 'images/guo-xiaotian-weak.png' },
+  master: { name: '东邪-黄药师', avatar: 'images/huang-yaoshi.png' },
+  training: { name: '长春子-丘处机', avatar: 'images/qiuchuji.png' },
+  beginner: { name: '尹志平', avatar: 'images/yin-zhiping.png' },
+  novice: { name: '郭啸天', avatar: 'images/guo-xiaotian-weak.png' },
 };
 const tierOrder: ChineseEngineTier[] = ['master', 'training', 'beginner', 'novice'];
 
@@ -28,22 +28,6 @@ const game = computed<ChineseGame | null>(() => state.value?.game ?? null);
 const latest = computed(() => game.value?.lastMove ?? null);
 const redInfo = computed(() => state.value?.redTier ? TIERS[state.value.redTier] : null);
 const blackInfo = computed(() => state.value?.blackTier ? TIERS[state.value.blackTier] : null);
-const score = computed(() => state.value?.score ?? { redWins: 0, blackWins: 0, draws: 0 });
-const statusText = computed(() => {
-  if (!state.value) return '正在连接观战桌…';
-  if (state.value.matchOver) return '本局结束，正在返回选择软件界面';
-  if (state.value.phase === 'playing') return state.value.thinking ? '软件正在计算…' : '对局进行中';
-  if (state.value.phase === 'finished') return '本局结束';
-  if (state.value.redTier && state.value.blackTier) return '正在开始对局…';
-  return '点击左右头像，为双方选择软件档位';
-});
-const resultText = computed(() => {
-  const result = state.value?.lastResult;
-  if (!result) return '';
-  if (result.reason === 'draw' || result.reason === 'max-plies') return '本局和棋';
-  if (result.winner) return `${chineseSideName(result.winner)}获胜`;
-  return '本局结束';
-});
 const winnerInfo = computed(() => {
   const winner = state.value?.lastResult?.winner;
   if (!winner || !state.value) return null;
@@ -53,7 +37,6 @@ const winnerInfo = computed(() => {
 
 const px = (x: number) => 50 + x * 55;
 const py = (y: number) => 50 + y * 55;
-const coordinate = (point: { x: number; y: number }) => `(${point.x + 1}, ${point.y + 1})`;
 
 function emitAck<T>(event: string, payload: unknown): Promise<ChineseAck<T>> {
   return new Promise(resolve => {
@@ -120,48 +103,32 @@ onBeforeUnmount(() => {
       <button class="plain-button" type="button" @click="emit('close')">← 返回棋桌</button>
     </div>
     <header class="exhibition-heading">
-      <div><span class="eyebrow">AI BATTLE · WATCH ONLY</span><h1>软件大战 · 观战</h1></div>
-      <p>两位软件自动对弈，人类只观战。一局定胜负，结束后自动返回选择软件界面。</p>
+      <h1>软件大战 · 观战</h1>
     </header>
-    <p v-if="!state" class="connection-note">{{ connection === 'online' ? '正在读取观战桌…' : '正在连接观战桌…' }}</p>
-    <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
+    <p v-if="error" class="connection-note error" role="alert">{{ error }}</p>
 
     <template v-if="state">
       <section class="exhibition-scoreboard">
         <button type="button" class="exhibition-side red" :disabled="state.phase !== 'lobby'" @click="openPicker('red')">
           <span class="exhibition-avatar"><img v-if="redInfo" :src="redInfo.avatar" alt=""><b v-else>?</b></span>
-          <span><small>红方</small><strong>{{ redInfo?.name ?? '选择软件' }}</strong><em>{{ redInfo?.label ?? '点击选择档位' }} · {{ score.redWins }} 胜</em></span>
+          <strong>{{ redInfo?.name ?? '红方' }}</strong>
         </button>
-        <div class="exhibition-score">
-          <span>和棋</span>
-          <strong>{{ score.draws }}</strong>
-          <small>第 {{ state.gamesPlayed }} / {{ state.totalGames }} 局</small>
-        </div>
+        <span class="exhibition-vs">VS</span>
         <button type="button" class="exhibition-side black" :disabled="state.phase !== 'lobby'" @click="openPicker('black')">
           <span class="exhibition-avatar"><img v-if="blackInfo" :src="blackInfo.avatar" alt=""><b v-else>?</b></span>
-          <span><small>黑方</small><strong>{{ blackInfo?.name ?? '选择软件' }}</strong><em>{{ blackInfo?.label ?? '点击选择档位' }} · {{ score.blackWins }} 胜</em></span>
+          <strong>{{ blackInfo?.name ?? '黑方' }}</strong>
         </button>
       </section>
 
       <div v-if="pickerSide" class="exhibition-tier-picker">
-        <div class="exhibition-tier-heading">
-          <strong>为{{ chineseSideName(pickerSide) }}选择软件</strong>
-          <button class="plain-button" type="button" @click="pickerSide = null">取消</button>
-        </div>
+        <button class="exhibition-picker-close" type="button" aria-label="关闭选择" @click="pickerSide = null">×</button>
         <div class="exhibition-tier-list">
           <button v-for="tier in tierOrder" :key="tier" type="button" class="exhibition-tier" @click="chooseTier(tier)">
             <img :src="TIERS[tier].avatar" alt="">
-            <span><strong>{{ TIERS[tier].name }}</strong><small>{{ TIERS[tier].label }}</small></span>
+            <strong>{{ TIERS[tier].name }}</strong>
           </button>
         </div>
       </div>
-
-      <p class="exhibition-status">
-        <strong>{{ statusText }}</strong>
-        <span v-if="state.phase === 'finished'">{{ resultText }} · 共 {{ state.lastResult?.plies ?? 0 }} 手</span>
-        <span v-else-if="game">第 {{ game.history.length }} 手</span>
-        <span>已完成 {{ state.gamesPlayed }} / {{ state.totalGames }} 局</span>
-      </p>
 
       <div v-if="game" class="exhibition-board-frame">
         <svg class="board-svg exhibition-board" viewBox="0 0 540 595" role="group" aria-label="软件大战中国象棋棋盘">
@@ -193,8 +160,7 @@ onBeforeUnmount(() => {
           <div class="exhibition-result-card">
             <img v-if="winnerInfo" :src="winnerInfo.avatar" :alt="winnerInfo.name">
             <strong>{{ winnerInfo?.name ?? '和棋' }}</strong>
-            <span>{{ winnerInfo ? '获胜' : '双方和棋' }}</span>
-            <small>即将返回选择软件界面…</small>
+            <span>{{ winnerInfo ? '获胜' : '和棋' }}</span>
           </div>
         </div>
       </div>
@@ -219,14 +185,10 @@ onBeforeUnmount(() => {
 .exhibition-avatar img{width:100%;height:100%;object-fit:cover}
 .exhibition-avatar b{color:#fff;font-size:20px}
 .exhibition-side>span:last-child{display:grid;gap:2px;min-width:0}
-.exhibition-side small{color:#8b7b67;font-size:9px}
-.exhibition-side strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 15px/1.25 "Songti SC","SimSun",serif}
-.exhibition-side em{color:#8b7b67;font-size:9px;font-style:normal}
-.exhibition-score{display:grid;place-items:center;align-content:center;min-width:82px;color:#6f5b3c}
-.exhibition-score span{font-size:9px;letter-spacing:.14em}
-.exhibition-score strong{font:700 23px/1.2 "Songti SC","SimSun",serif;color:#8f4135}
-.exhibition-score small{font-size:9px;color:#8b7b67}
-.exhibition-tier-picker{margin-bottom:14px;padding:14px;border:1px solid #d8c7aa;border-radius:12px;background:#f8f1e5}
+.exhibition-side strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px/1.25 "Songti SC","SimSun",serif}
+.exhibition-vs{display:grid;place-items:center;min-width:44px;color:#8f6a3b;font:700 18px/1 "Songti SC","SimSun",serif}
+.exhibition-tier-picker{position:relative;margin-bottom:14px;padding:16px 14px 14px;border:1px solid #d8c7aa;border-radius:12px;background:#f8f1e5}
+.exhibition-picker-close{position:absolute;right:8px;top:7px;width:32px;height:32px;border:0;background:transparent;color:#8b7b67;font-size:24px;line-height:1;cursor:pointer}
 .exhibition-tier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .exhibition-tier-heading strong{font-size:12px;color:#5b4d3e}
 .exhibition-tier-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
