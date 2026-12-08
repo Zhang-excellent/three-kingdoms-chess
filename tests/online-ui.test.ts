@@ -154,7 +154,7 @@ test('navigation away from an active room confirms exit and releases the server 
     assert.equal(wrapper.get('.lobby-seat-dialog input[placeholder="输入 6 位数字房间号"]').attributes('aria-invalid'), 'true');
     await wrapper.get('.lobby-seat-dialog .dialog-close').trigger('click');
     const roomCard = () => wrapper!.findAll('.chess-club-table').find(card => card.text().includes('400006'))!;
-    assert.match(roomCard().text(), /2\/3 席/);
+    assert.equal(roomCard().findAll('.club-seat.occupied').length, 2);
     await roomCard().find('.club-seat.wu').trigger('click');
     assert.deepEqual(wrapper.findAll('.lobby-seat-dialog .seat-faction-state').map(item => item.text()), ['已占用', '已占用', '已选择']);
     await wrapper.get('.lobby-seat-dialog input[autocomplete="nickname"]').setValue('大厅吴');

@@ -176,31 +176,23 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
     <p v-if="connection !== 'online' || error" class="connection-note" :class="{ error }">{{ error || '连接中断，正在重连…' }}</p>
 
     <section v-if="mode === 'public'" class="public-room-section chess-club-hall" aria-label="大厅桌位" aria-live="polite">
-      <div class="public-room-heading">
-        <span>10 张桌</span>
-      </div>
       <div class="chess-club-tables">
         <article class="chess-club-table public-table" :class="{ active: publicRoom?.playerCount }">
           <button type="button" class="club-seat wei" :class="{ occupied: playerAt(publicRoom, 'wei') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'wei')" @click="openTableDialog(publicRoom, 'wei', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wei')" :src="avatarAt(publicRoom, 'wei')!" alt=""><template v-else>曹</template></span><span><strong>曹操</strong><small>{{ playerLabel(publicRoom, 'wei') }}</small></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wei')" :src="avatarAt(publicRoom, 'wei')!" alt=""><template v-else>曹</template></span><span><strong>曹操</strong></span>
           </button>
           <div class="club-table-center" :class="{ watchable: publicRoom && !publicRoom.joinable }" @click="publicRoom && !publicRoom.joinable && emit('watch', publicRoom.code)">
-            <span class="club-table-label">常驻棋桌</span>
             <strong>公开房间</strong>
-            <small>{{ publicRoom ? `${phaseLabel(publicRoom.phase)} · ${publicRoom.playerCount}/3 席` : '等待开局' }}</small>
-            <small v-if="unassignedPlayers(publicRoom).length" class="club-unassigned">
-              {{ unassignedPlayers(publicRoom).map(player => player.nickname).join('、') }} · 待选阵营
-            </small>
             <div class="club-table-actions">
               <button v-if="publicRoom?.joinable" class="primary-button" :disabled="busy || !online || hasRoom" @click.stop="openTableCenter(publicRoom, 1)">选择席位</button>
               <button class="tool-button" :disabled="busy || !online || hasRoom || !publicRoom" @click.stop="publicRoom && emit('watch', publicRoom.code)">观战</button>
             </div>
           </div>
           <button type="button" class="club-seat shu" :class="{ occupied: playerAt(publicRoom, 'shu') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'shu')" @click="openTableDialog(publicRoom, 'shu', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'shu')" :src="avatarAt(publicRoom, 'shu')!" alt=""><template v-else>刘</template></span><span><strong>刘备</strong><small>{{ playerLabel(publicRoom, 'shu') }}</small></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'shu')" :src="avatarAt(publicRoom, 'shu')!" alt=""><template v-else>刘</template></span><span><strong>刘备</strong></span>
           </button>
           <button type="button" class="club-seat wu" :class="{ occupied: playerAt(publicRoom, 'wu') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'wu')" @click="openTableDialog(publicRoom, 'wu', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wu')" :src="avatarAt(publicRoom, 'wu')!" alt=""><template v-else>孙</template></span><span><strong>孙权</strong><small>{{ playerLabel(publicRoom, 'wu') }}</small></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wu')" :src="avatarAt(publicRoom, 'wu')!" alt=""><template v-else>孙</template></span><span><strong>孙权</strong></span>
           </button>
         </article>
 
@@ -210,15 +202,10 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
               :disabled="hasRoom || busy || !online || !!playerAt(room, faction) || (!!room && !room.joinable)"
               @click="openTableDialog(room, faction, index + 2)">
               <span class="club-seat-mark"><img v-if="avatarAt(room, faction)" :src="avatarAt(room, faction)!" alt=""><template v-else>{{ PLAYERS[faction].initial }}</template></span>
-              <span><strong>{{ PLAYERS[faction].name }}</strong><small>{{ playerLabel(room, faction) }}</small></span>
+              <span><strong>{{ PLAYERS[faction].name }}</strong></span>
             </button>
             <div v-if="faction === 'wei'" class="club-table-center" :class="{ watchable: room && !room.joinable }" @click="room && !room.joinable && emit('watch', room.code)">
-              <span class="club-table-label">第 {{ index + 2 }} 桌</span>
               <strong>{{ room?.code ?? '空桌' }}</strong>
-              <small>{{ room ? `${phaseLabel(room.phase)} · ${room.playerCount}/3 席` : '点击空位创建' }}</small>
-              <small v-if="unassignedPlayers(room).length" class="club-unassigned">
-                {{ unassignedPlayers(room).map(player => player.nickname).join('、') }} · 待选阵营
-              </small>
               <div class="club-table-actions">
                 <button v-if="!room" class="primary-button" :disabled="busy || !online || hasRoom" @click.stop="openTableCenter(null, index + 2)">创建</button>
                 <template v-else>
@@ -230,7 +217,6 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
           </template>
         </article>
       </div>
-      <p v-if="!loaded" class="club-loading">正在连接棋社…</p>
     </section>
 
     <dialog ref="tableDialog" class="lobby-seat-dialog">
