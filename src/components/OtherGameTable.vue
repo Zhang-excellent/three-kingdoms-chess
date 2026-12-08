@@ -93,4 +93,18 @@ const occupiedCount = computed(() => props.players.length);
 .compact .game-table-center{padding:12px 8px}
 .compact .game-table-center strong{font-size:20px}
 .compact .game-table-center small{font-size:9px}
+@media(max-width:640px){
+  .game-table-scene{padding:12px;gap:8px}
+  .game-table-scene.compact .game-table-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .game-table-scene.compact .game-table-seat{min-height:116px;padding:9px 5px;gap:4px}
+  .game-table-scene.compact .game-table-seat.red{grid-column:1;grid-row:1}
+  .game-table-scene.compact .game-table-seat.black{grid-column:2;grid-row:1}
+  .game-table-scene.compact .game-table-center{grid-column:1/-1;grid-row:2;min-height:82px;padding:9px 8px}
+  .game-table-scene.compact .game-avatar-frame{width:50px;height:50px}
+  .game-table-scene.compact .game-table-seat strong{font-size:12px}
+  .game-table-scene.compact .game-table-seat small{font-size:8px}
+  .game-table-scene.compact .game-table-center strong{font-size:18px}
+  .game-table-scene.compact .game-table-center small{font-size:8px}
+  .game-table-caption{font-size:9px}
+}
 </style>

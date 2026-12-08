@@ -26,7 +26,7 @@ import { backendAssetUrl, socketIoConfig } from '../network-config.ts';
 import { appRouteUrl } from '../navigation.ts';
 import { ChineseMoveSoundTracker, GameAudio, loadAudioSettings } from '../audio.ts';
 import type { AudioSettings } from '../audio.ts';
-import OtherGameTable from './OtherGameTable.vue';
+import ChineseTableRow from './ChineseTableRow.vue';
 import ChineseExhibitionPanel from './ChineseExhibitionPanel.vue';
 
 const props = defineProps<{
@@ -669,15 +669,14 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
     <div v-if="showTableView && !showExhibition" class="chinese-tables-grid">
-      <OtherGameTable v-for="(snapshot, index) in tableStates" :key="index"
-        :title="index === 0 ? '一桌' : '二桌'" eyebrow="CHINESE CHESS"
-        :phase="snapshot?.phase ?? 'lobby'" :players="snapshot?.players ?? []"
-        :busy="busy || !snapshot" :show-count="false" :show-hint="false" compact
+      <ChineseTableRow v-for="(snapshot, index) in tableStates" :key="index"
+        :number="index + 1" :phase="snapshot?.phase ?? 'lobby'" :players="snapshot?.players ?? []"
+        :busy="busy || !snapshot"
         @seat="side => chooseTableSeat(tableNumber(index), side)"
         @watch="chooseTableWatch(tableNumber(index))" />
       <button class="software-battle-entry" type="button" @click="showExhibition = true">
         <span class="software-battle-seal" aria-hidden="true">AI</span>
-        <span class="software-battle-copy"><strong>软件大战 · 观战</strong><small>四位软件自动对弈，红黑轮换，人类只观战</small></span>
+        <span class="software-battle-copy"><strong>软件大战 · 观战</strong></span>
         <em>进入观战 →</em>
       </button>
     </div>
