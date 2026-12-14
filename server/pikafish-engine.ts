@@ -93,7 +93,7 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     noviceMultiPv: boundedInteger(env.PIKAFISH_NOVICE_MULTIPV, 4, 1, 5),
     noviceMaxLossCp: boundedInteger(env.PIKAFISH_NOVICE_MAX_LOSS_CP, 350, 0, 800),
     noviceOpeningPlies: boundedInteger(env.PIKAFISH_NOVICE_OPENING_PLIES, 20, 0, 100),
-    grandmasterMoveTimeMs: boundedInteger(env.PIKAFISH_GRANDMASTER_MOVE_TIME_MS, 1_800, 100, 10_000),
+    grandmasterMoveTimeMs: boundedInteger(env.PIKAFISH_GRANDMASTER_MOVE_TIME_MS, 2_400, 100, 10_000),
     grandmasterThreads: boundedInteger(env.PIKAFISH_GRANDMASTER_THREADS, 2, 1, 4),
     grandmasterHashMb: boundedInteger(env.PIKAFISH_GRANDMASTER_HASH_MB, 128, 16, 1024),
     grandmasterOpeningPlies: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_PLIES, 20, 0, 100),

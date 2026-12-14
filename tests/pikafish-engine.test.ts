@@ -27,7 +27,7 @@ const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => 
   noviceMultiPv: 4,
   noviceMaxLossCp: 350,
   noviceOpeningPlies: 20,
-  grandmasterMoveTimeMs: 1_800,
+  grandmasterMoveTimeMs: 2_400,
   grandmasterThreads: 2,
   grandmasterHashMb: 128,
   grandmasterOpeningPlies: 20,
@@ -65,7 +65,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.noviceMultiPv, 4);
   assert.equal(config.noviceMaxLossCp, 350);
   assert.equal(config.noviceOpeningPlies, 20);
-  assert.equal(config.grandmasterMoveTimeMs, 1_800);
+  assert.equal(config.grandmasterMoveTimeMs, 2_400);
   assert.equal(config.grandmasterThreads, 2);
   assert.equal(config.grandmasterHashMb, 128);
   assert.equal(config.grandmasterOpeningPlies, 20);
