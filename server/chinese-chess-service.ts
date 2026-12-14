@@ -81,6 +81,7 @@ export class ChineseChessService {
   private readonly disconnectGraceMs: number;
   private readonly now: () => number;
   private readonly engine: ChineseEngineClient | null;
+  private readonly topEngine: ChineseEngineClient | null;
   private readonly onCompleted: (record: ArchivedChineseGameRecord) => void;
   private readonly table: 1 | 2;
   private phase: ChinesePhase = 'lobby';
@@ -111,11 +112,13 @@ export class ChineseChessService {
     disconnectGraceMs = 60_000, now: () => number = Date.now,
     engine: ChineseEngineClient | null = null,
     onCompleted: (record: ArchivedChineseGameRecord) => void = () => undefined,
-    table: 1 | 2 = 1) {
+    table: 1 | 2 = 1,
+    topEngine: ChineseEngineClient | null = null) {
     this.onChanged = onChanged;
     this.disconnectGraceMs = disconnectGraceMs;
     this.now = now;
     this.engine = engine;
+    this.topEngine = topEngine;
     this.onCompleted = onCompleted;
     this.table = table;
   }
@@ -138,7 +141,7 @@ export class ChineseChessService {
     if (this.players.length >= 2) return this.fail('ROOM_FULL', '两个席位都已坐满。');
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择红方或黑方。');
     if (this.engineSide === sideValue)
-      return this.fail('SIDE_TAKEN', '这个席位已经由东邪-黄药师占用。');
+      return this.fail('SIDE_TAKEN', '这个席位已经由电脑占用。');
     if (this.players.some(player => player.side === sideValue))
       return this.fail('SIDE_TAKEN', `${sideValue === 'red' ? '红方' : '黑方'}席位已经被占用。`);
     const accountId = this.socketAccounts.get(socketId) ?? null;
@@ -206,7 +209,7 @@ export class ChineseChessService {
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能更换阵营。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择红方或黑方。', found.player);
     if (this.engineSide === sideValue)
-      return this.fail('SIDE_TAKEN', '这个阵营已经由东邪-黄药师占用。', found.player);
+      return this.fail('SIDE_TAKEN', '这个阵营已经由电脑占用。', found.player);
     if (this.players.some(player => player !== found.player && player.side === sideValue))
       return this.fail('SIDE_TAKEN', '这个阵营已经有玩家。', found.player);
     found.player.side = sideValue;
@@ -221,14 +224,16 @@ export class ChineseChessService {
     if (this.phase !== 'lobby') return this.fail('GAME_STARTED', '开局后不能切换对手。', found.player);
     if (!isChineseSide(sideValue)) return this.fail('INVALID_SIDE', '请选择要切换的席位。', found.player);
     if (tierValue !== undefined && tierValue !== 'master' && tierValue !== 'training'
-      && tierValue !== 'beginner' && tierValue !== 'novice')
+      && tierValue !== 'beginner' && tierValue !== 'novice' && tierValue !== 'grandmaster')
       return this.fail('INVALID_TIER', '请选择正确的难度。', found.player);
-    const tier: ChineseEngineTier = tierValue === 'training' ? 'training'
+    const tier: ChineseEngineTier = tierValue === 'grandmaster' ? 'grandmaster'
+      : tierValue === 'training' ? 'training'
       : tierValue === 'beginner' ? 'beginner' : tierValue === 'novice' ? 'novice' : 'master';
-    const tierName = tier === 'novice' ? '郭啸天'
-      : tier === 'beginner' ? '尹志平' : tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
+    const tierName = tier === 'grandmaster' ? '王重阳'
+      : tier === 'novice' ? '郭啸天'
+        : tier === 'beginner' ? '尹志平' : tier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
     if (sideValue === found.player.side) return this.fail('INVALID_SIDE', `不能把${tierName}放在自己的席位。`, found.player);
-    if (!this.engine?.configured)
+    if (!(tier === 'grandmaster' ? this.topEngine ?? this.engine : this.engine)?.configured)
       return this.fail('ENGINE_UNAVAILABLE', `${tierName}暂不可用。`, found.player);
     if (this.players.length >= 2)
       return this.fail('ROOM_FULL', '对手席位已经有真人玩家。', found.player);
@@ -403,14 +408,15 @@ export class ChineseChessService {
       return this.fail('DRAW_ALREADY_OFFERED', '已经有一项提和申请正在等待回应。', found.player);
     if (this.game.history.length < CHINESE_ENGINE_DRAW_MIN_PLIES)
       return this.fail('DRAW_TOO_EARLY', `双方各下满 ${CHINESE_ENGINE_DRAW_MIN_ROUNDS} 回合后才能提和。`, found.player);
-    if (!this.engine?.evaluate)
+    const engine = this.activeEngine();
+    if (!engine?.evaluate)
       return this.fail('ENGINE_UNAVAILABLE', '软件暂时无法评估和棋。', found.player);
 
     const gameToken = this.gameToken;
     const expectedHistoryLength = this.game.history.length;
     let evaluation;
     try {
-      evaluation = await this.engine.evaluate({
+      evaluation = await engine.evaluate({
         initialFen: initialChineseFen(),
         moves: chineseUciHistory(this.game),
       });
@@ -509,6 +515,7 @@ export class ChineseChessService {
     this.engineGeneration++;
     this.engineThinking = false;
     this.engine?.dispose();
+    if (this.topEngine && this.topEngine !== this.engine) this.topEngine.dispose();
   }
 
   flushArchive(): void {
@@ -540,7 +547,8 @@ export class ChineseChessService {
   }
 
   private beginEngineTurn(): void {
-    if (!this.isEngineTurn() || !this.engine?.configured || !this.game || !this.engineSide
+    const engine = this.activeEngine();
+    if (!this.isEngineTurn() || !engine?.configured || !this.game || !this.engineSide
       || !this.gameToken || !this.initialGame || this.engineThinking) return;
     const generation = ++this.engineGeneration;
     const gameToken = this.gameToken;
@@ -555,7 +563,7 @@ export class ChineseChessService {
     this.engineThinking = true;
     this.engineError = null;
     this.version++;
-    void this.engine.bestMove({ initialFen, moves, randomize }, this.engineTier).then(bestMove => {
+    void engine.bestMove({ initialFen, moves, randomize }, this.engineTier).then(bestMove => {
       if (generation !== this.engineGeneration || !this.game || this.gameToken !== gameToken
         || this.phase !== 'playing' || this.game.turn !== engineSide
         || this.game.history.length !== expectedHistoryLength) return;
@@ -600,8 +608,13 @@ export class ChineseChessService {
     }).catch(error => this.failEngineTurn(generation, error));
   }
 
+  private activeEngine(): ChineseEngineClient | null {
+    return this.engineTier === 'grandmaster' ? this.topEngine ?? this.engine : this.engine;
+  }
+
   private engineLabel(): string {
-    return this.engineTier === 'novice' ? '郭啸天'
+    return this.engineTier === 'grandmaster' ? '王重阳'
+      : this.engineTier === 'novice' ? '郭啸天'
       : this.engineTier === 'beginner' ? '尹志平'
         : this.engineTier === 'training' ? '长春子-丘处机' : '东邪-黄药师';
   }

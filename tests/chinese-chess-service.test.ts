@@ -259,7 +259,7 @@ test('Chinese chess engine seat claims atomically and can switch back before pla
     assert.equal(competing.ok, false);
     if (competing.ack.ok) return;
     assert.equal(competing.ack.code, 'SIDE_TAKEN');
-    assert.match(competing.ack.error, /东邪-黄药师/);
+    assert.match(competing.ack.error, /电脑/);
 
     const removed = service.removeEngine(human.ack.data.reconnectToken, 'human-red');
     assert.equal(removed.ok, true);

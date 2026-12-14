@@ -123,7 +123,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await enterGuestSeat(wrapper, '.game-table-seat.black', '陪练测试');
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
-  assert.equal(wrapper.findAll('.engine-choice').length, 4);
+  assert.equal(wrapper.findAll('.engine-choice').length, 5);
   await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png');
@@ -170,4 +170,22 @@ test('Pikafish can take black while the human stays red and reply to a human mov
   engine.resolve('b7b8');
   await waitUntil(() => wrapper.get('.chinese-board-heading').text().includes('轮到 人机红方 行棋'), 'black engine move did not apply');
   assert.equal(wrapper.findAll('.move-list li').length, 2);
+});
+
+test('grandmaster opponent renders Wang Chongyang with its own avatar', async t => {
+  localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
+  const wrapper = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
+  t.after(async () => {
+    await (wrapper.vm as unknown as { leaveForNavigation: () => Promise<void> }).leaveForNavigation();
+    wrapper.unmount();
+  });
+  await waitUntil(() => wrapper.get('.chinese-page').attributes('data-connection') === 'online', 'page did not connect');
+  await enterGuestSeat(wrapper, '.game-table-seat.black', '王重阳测试');
+  await wrapper.get('.opponent-seat').trigger('click');
+  await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
+  assert.equal(wrapper.findAll('.engine-choice').length, 5);
+  assert.equal(wrapper.findAll('.engine-choice')[0].attributes('data-tier'), 'grandmaster');
+  await wrapper.get('.engine-choice[data-tier="grandmaster"]').trigger('click');
+  await waitUntil(() => wrapper.get('.opponent-seat').text().includes('王重阳'), 'grandmaster seat did not render');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/wang-chongyang.png');
 });

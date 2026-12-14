@@ -11,6 +11,7 @@ const emit = defineEmits<{ close: [] }>();
 
 interface TierInfo { name: string; avatar: string }
 const TIERS: Record<ChineseEngineTier, TierInfo> = {
+  grandmaster: { name: '王重阳', avatar: 'images/wang-chongyang.png' },
   master: { name: '东邪-黄药师', avatar: 'images/huang-yaoshi.png' },
   training: { name: '长春子-丘处机', avatar: 'images/qiuchuji.png' },
   beginner: { name: '尹志平', avatar: 'images/yin-zhiping.png' },

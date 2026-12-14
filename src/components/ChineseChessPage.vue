@@ -36,10 +36,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
+const ENGINE_GRANDMASTER_NAME = '王重阳';
 const ENGINE_MASTER_NAME = '东邪-黄药师';
 const ENGINE_TRAINING_NAME = '长春子-丘处机';
 const ENGINE_BEGINNER_NAME = '尹志平';
 const ENGINE_NOVICE_NAME = '郭啸天';
+const ENGINE_GRANDMASTER_AVATAR = 'images/wang-chongyang.png';
 const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
 const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.png';
 const ENGINE_BEGINNER_AVATAR = 'images/yin-zhiping.png';
@@ -88,12 +90,14 @@ let resumeAttempt = 0;
 
 const roomState = computed(() => state.value ?? inspected.value);
 const engineTier = computed<ChineseEngineTier>(() => roomState.value?.engineTier ?? 'master');
-const engineDisplayName = computed(() => engineTier.value === 'novice' ? ENGINE_NOVICE_NAME
-  : engineTier.value === 'beginner' ? ENGINE_BEGINNER_NAME
-    : engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
-const engineAvatar = computed(() => engineTier.value === 'novice' ? ENGINE_NOVICE_AVATAR
-  : engineTier.value === 'beginner' ? ENGINE_BEGINNER_AVATAR
-    : engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
+const engineDisplayName = computed(() => engineTier.value === 'grandmaster' ? ENGINE_GRANDMASTER_NAME
+  : engineTier.value === 'novice' ? ENGINE_NOVICE_NAME
+    : engineTier.value === 'beginner' ? ENGINE_BEGINNER_NAME
+      : engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
+const engineAvatar = computed(() => engineTier.value === 'grandmaster' ? ENGINE_GRANDMASTER_AVATAR
+  : engineTier.value === 'novice' ? ENGINE_NOVICE_AVATAR
+    : engineTier.value === 'beginner' ? ENGINE_BEGINNER_AVATAR
+      : engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
 const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<ChineseGame>(() => roomState.value?.game ?? newChineseGame());
 const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
@@ -793,6 +797,12 @@ defineExpose({ leaveForNavigation, openSeat });
         <div><strong>{{ engineDisplayName }}</strong><small>{{ sideLabel(engineDialogSide) }}</small></div>
       </div>
       <template v-else>
+      <button type="button" class="engine-choice grandmaster" data-tier="grandmaster" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
+        @click="selectEngineOpponent('grandmaster')">
+        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_GRANDMASTER_AVATAR" alt=""></span>
+        <span><strong>{{ ENGINE_GRANDMASTER_NAME }}</strong></span>
+        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
+      </button>
       <button type="button" class="engine-choice" data-tier="master" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
         @click="selectEngineOpponent('master')">
         <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_MASTER_AVATAR" alt=""></span>
@@ -840,7 +850,7 @@ defineExpose({ leaveForNavigation, openSeat });
 @media(max-width:640px){.chinese-page{padding:14px 0 38px}.chinese-page-nav{margin-bottom:14px}.chinese-heading p{display:none}.chinese-heading h1{font-size:31px}.chinese-board-heading{gap:8px}.chinese-board-heading h2{font-size:17px}.chinese-board-heading span{padding:4px 8px;font-size:9px}.chinese-table-seat{min-height:58px;padding:8px 10px}.chinese-table-seat>em{max-width:74px;overflow:hidden;text-overflow:ellipsis}.chinese-table-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.chinese-table-actions>button{width:100%;min-height:44px;margin:0}.chinese-table-actions .primary-button{min-width:0}.chinese-history{padding:12px}.chinese-invite-text{margin-top:2px}.chinese-seat-dialog{padding:20px}.chinese-result-banner{margin-top:8px}}
 .chinese-seat-avatar{border-radius:9px;overflow:hidden}.chinese-seat-avatar img{width:100%;height:100%;object-fit:cover}
 .chinese-piece text.general{font-size:32px}
-.chinese-table-seat.manageable{cursor:pointer}.chinese-table-seat.manageable:hover{border-color:#a8834d;background:#fbf4e7;transform:translateY(-1px);box-shadow:0 8px 18px #59432312}.chinese-table-seat.engine{border-color:#8b7047;background:linear-gradient(145deg,#f4eee2,#e8dece)}.chinese-seat-avatar.engine{border-color:#8b7047;border-radius:50%;background:#171b1f;color:#fff;font-family:"STKaiti","KaiTi",serif}.engine-error-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #c89b79;border-radius:9px;background:#fbefe7;color:#8f493b;font-size:11px}.engine-seat-dialog .dialog-heading{margin-bottom:12px}.engine-choice,.engine-current{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:13px;border:1px solid #cfbfa7;border-radius:11px;background:linear-gradient(145deg,#fffdf8,#f3edf2);color:#493d31;text-align:left}.engine-choice{cursor:pointer}.engine-choice:hover:not(:disabled){border-color:#8b7047;background:#f7f1e6}.engine-choice:disabled{opacity:.58;cursor:not-allowed}.engine-fish-mark{display:grid;place-items:center;width:48px;height:48px;overflow:hidden;border-radius:50%;background:#171b1f;color:#fff;font:700 26px/1 "STKaiti","KaiTi",serif;box-shadow:inset 0 0 0 2px #e4c98f66}.engine-fish-mark img{width:100%;height:100%;object-fit:cover}.engine-choice span:nth-child(2),.engine-current div{display:grid;gap:4px;min-width:0}.engine-choice strong,.engine-current strong{font:700 20px/1.2 "Songti SC","SimSun",serif}.engine-choice small,.engine-current small{color:#817362;font-size:10px}.engine-choice em{font-size:10px;font-style:normal;color:#705b45}.engine-seat-dialog .dialog-actions{margin-top:15px}.engine-seat-dialog .dialog-actions{display:flex}.engine-seat-dialog .connection-note{margin:12px 0 0!important}
+.chinese-table-seat.manageable{cursor:pointer}.chinese-table-seat.manageable:hover{border-color:#a8834d;background:#fbf4e7;transform:translateY(-1px);box-shadow:0 8px 18px #59432312}.chinese-table-seat.engine{border-color:#8b7047;background:linear-gradient(145deg,#f4eee2,#e8dece)}.chinese-seat-avatar.engine{border-color:#8b7047;border-radius:50%;background:#171b1f;color:#fff;font-family:"STKaiti","KaiTi",serif}.engine-error-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #c89b79;border-radius:9px;background:#fbefe7;color:#8f493b;font-size:11px}.engine-seat-dialog .dialog-heading{margin-bottom:12px}.engine-choice,.engine-current{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:13px;border:1px solid #cfbfa7;border-radius:11px;background:linear-gradient(145deg,#fffdf8,#f3edf2);color:#493d31;text-align:left}.engine-choice{cursor:pointer}.engine-choice.grandmaster{border-color:#b08a4a;background:linear-gradient(145deg,#fffaf0,#f1e4cc)}.engine-choice.grandmaster:hover:not(:disabled){border-color:#986f2f;background:#f8eedb}.engine-choice:hover:not(:disabled){border-color:#8b7047;background:#f7f1e6}.engine-choice:disabled{opacity:.58;cursor:not-allowed}.engine-fish-mark{display:grid;place-items:center;width:48px;height:48px;overflow:hidden;border-radius:50%;background:#171b1f;color:#fff;font:700 26px/1 "STKaiti","KaiTi",serif;box-shadow:inset 0 0 0 2px #e4c98f66}.engine-fish-mark img{width:100%;height:100%;object-fit:cover}.engine-choice span:nth-child(2),.engine-current div{display:grid;gap:4px;min-width:0}.engine-choice strong,.engine-current strong{font:700 20px/1.2 "Songti SC","SimSun",serif}.engine-choice small,.engine-current small{color:#817362;font-size:10px}.engine-choice em{font-size:10px;font-style:normal;color:#705b45}.engine-seat-dialog .dialog-actions{margin-top:15px}.engine-seat-dialog .dialog-actions{display:flex}.engine-seat-dialog .connection-note{margin:12px 0 0!important}
 @media(max-width:560px){.engine-error-bar{align-items:stretch;flex-direction:column}.engine-error-bar button{width:100%}.engine-seat-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr}.engine-seat-dialog .dialog-actions button{width:100%}}
 .board-center-notice{position:absolute;left:50%;top:50%;z-index:12;width:min(84%,430px);transform:translate(-50%,-50%);padding:14px 20px;border-radius:10px;background:linear-gradient(180deg,#414141f2,#2b2b2bef);color:#fff;text-align:center;font-size:16px;line-height:1.65;box-shadow:0 12px 34px #0005;pointer-events:none}
 .board-result-overlay{position:absolute;inset:0;z-index:14;display:grid;place-items:center;padding:20px;background:#241c1566;backdrop-filter:blur(2px);border-radius:10px}
