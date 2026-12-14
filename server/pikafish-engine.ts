@@ -55,8 +55,6 @@ export interface PikafishConfig {
   grandmasterMoveTimeMs: number;
   grandmasterThreads: number;
   grandmasterHashMb: number;
-  grandmasterMultiPv: number;
-  grandmasterMaxLossCp: number;
   grandmasterOpeningPlies: number;
   grandmasterOpeningMultiPv: number;
   grandmasterOpeningMaxLossCp: number;
@@ -98,8 +96,6 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     grandmasterMoveTimeMs: boundedInteger(env.PIKAFISH_GRANDMASTER_MOVE_TIME_MS, 1_800, 100, 10_000),
     grandmasterThreads: boundedInteger(env.PIKAFISH_GRANDMASTER_THREADS, 2, 1, 4),
     grandmasterHashMb: boundedInteger(env.PIKAFISH_GRANDMASTER_HASH_MB, 128, 16, 1024),
-    grandmasterMultiPv: boundedInteger(env.PIKAFISH_GRANDMASTER_MULTIPV, 3, 1, 5),
-    grandmasterMaxLossCp: boundedInteger(env.PIKAFISH_GRANDMASTER_MAX_LOSS_CP, 20, 0, 300),
     grandmasterOpeningPlies: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_PLIES, 20, 0, 100),
     grandmasterOpeningMultiPv: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_MULTIPV, 5, 1, 5),
     grandmasterOpeningMaxLossCp: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_MAX_LOSS_CP, 10, 0, 100),
@@ -221,7 +217,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
     const depth = useBeginner ? this.config.beginnerDepth
       : tier === 'novice' ? this.config.noviceDepth : this.config.trainingDepth;
     const multiPv = grandmaster
-      ? (grandmasterOpening ? this.config.grandmasterOpeningMultiPv : this.config.grandmasterMultiPv)
+      ? (grandmasterOpening ? this.config.grandmasterOpeningMultiPv : 1)
       : useBeginner ? this.config.beginnerMultiPv
         : tier === 'novice' ? this.config.noviceMultiPv : this.config.trainingMultiPv;
     const moveTime = grandmaster ? this.config.grandmasterMoveTimeMs : this.config.moveTimeMs;
@@ -252,11 +248,12 @@ export class PikafishEngineClient implements ChineseEngineClient {
     if (request.randomize === false) return bestMove;
     const grandmaster = tier === 'grandmaster';
     const grandmasterOpening = grandmaster && request.moves.length < this.config.grandmasterOpeningPlies;
+    if (grandmaster && !grandmasterOpening) return bestMove;
     const noviceOpening = tier === 'novice' && request.moves.length < this.config.noviceOpeningPlies;
     const useBeginner = tier === 'beginner' || noviceOpening;
     const novice = tier === 'novice' && !useBeginner;
     const multiPv = grandmaster
-      ? (grandmasterOpening ? this.config.grandmasterOpeningMultiPv : this.config.grandmasterMultiPv)
+      ? this.config.grandmasterOpeningMultiPv
       : useBeginner ? this.config.beginnerMultiPv
         : novice ? this.config.noviceMultiPv : this.config.trainingMultiPv;
     const candidates = Array.from(this.candidates.entries())
@@ -267,7 +264,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
     if (!best || best.mate !== null || best.cp === null) return bestMove;
 
     const maxLossCp = grandmaster
-      ? (grandmasterOpening ? this.config.grandmasterOpeningMaxLossCp : this.config.grandmasterMaxLossCp)
+      ? this.config.grandmasterOpeningMaxLossCp
       : useBeginner ? this.config.beginnerMaxLossCp
         : novice ? this.config.noviceMaxLossCp : this.config.trainingMaxLossCp;
     const eligible = candidates.filter(candidate =>
@@ -277,7 +274,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
     if (eligible.length < 2) return bestMove;
 
     const weights = grandmaster
-      ? (grandmasterOpening ? [1, 1, 1, 1, 1] : [7, 2, 1])
+      ? [1, 1, 1, 1, 1]
       : useBeginner || novice ? [1, 1, 1, 1] : [3, 1, 1];
     const total = eligible.reduce((sum, _, index) => sum + (weights[index] ?? 1), 0);
     let roll = Math.random() * total;

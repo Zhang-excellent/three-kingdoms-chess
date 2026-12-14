@@ -30,8 +30,6 @@ const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => 
   grandmasterMoveTimeMs: 1_800,
   grandmasterThreads: 2,
   grandmasterHashMb: 128,
-  grandmasterMultiPv: 3,
-  grandmasterMaxLossCp: 20,
   grandmasterOpeningPlies: 20,
   grandmasterOpeningMultiPv: 5,
   grandmasterOpeningMaxLossCp: 10,
@@ -70,8 +68,6 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.grandmasterMoveTimeMs, 1_800);
   assert.equal(config.grandmasterThreads, 2);
   assert.equal(config.grandmasterHashMb, 128);
-  assert.equal(config.grandmasterMultiPv, 3);
-  assert.equal(config.grandmasterMaxLossCp, 20);
   assert.equal(config.grandmasterOpeningPlies, 20);
   assert.equal(config.grandmasterOpeningMultiPv, 5);
   assert.equal(config.grandmasterOpeningMaxLossCp, 10);
@@ -127,6 +123,24 @@ test('Pikafish adapter reports unavailable when executable or configured weights
       engine.bestMove({ initialFen: 'fen', moves: [] }),
       (error: unknown) => error instanceof PikafishError && error.code === 'UNAVAILABLE',
     );
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('Pikafish grandmaster randomizes only the first 20 plies and then always takes the best move', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: { FAKE_PIKAFISH_CANDIDATES: '1' },
+    moveTimeMs: 100,
+  }));
+  try {
+    const openingMoves = Array.from({ length: 20 }, (_, index) => index % 2 ? 'b9c7' : 'b0c2');
+    const afterOpening = await engine.bestMove({
+      initialFen: 'fen',
+      moves: openingMoves,
+      randomize: true,
+    }, 'grandmaster');
+    assert.equal(afterOpening, 'h2e2');
   } finally {
     engine.dispose();
   }
