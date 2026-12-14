@@ -17,7 +17,7 @@ const TIERS: Record<ChineseEngineTier, TierInfo> = {
   beginner: { name: '尹志平', avatar: 'images/yin-zhiping.png' },
   novice: { name: '郭啸天', avatar: 'images/guo-xiaotian-weak.png' },
 };
-const tierOrder: ChineseEngineTier[] = ['master', 'training', 'beginner', 'novice'];
+const tierOrder: ChineseEngineTier[] = ['grandmaster', 'master', 'training', 'beginner', 'novice'];
 
 const state = ref<ChineseExhibitionState | null>(null);
 const connection = ref<'offline' | 'connecting' | 'online'>('offline');
@@ -73,6 +73,13 @@ async function chooseTier(tier: ChineseEngineTier): Promise<void> {
   if (!side) return;
   pickerSide.value = null;
   const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-select', { side, tier });
+  if (ack.ok) acceptState(ack.data);
+  else error.value = ack.error;
+}
+
+async function closeResult(): Promise<void> {
+  if (state.value?.phase !== 'finished') return;
+  const ack = await emitAck<ChineseExhibitionState>('chinese:exhibition-reset', {});
   if (ack.ok) acceptState(ack.data);
   else error.value = ack.error;
 }
@@ -158,6 +165,7 @@ onBeforeUnmount(() => {
           </g>
         </svg>
         <div v-if="state.phase === 'finished'" class="exhibition-result-overlay">
+          <button class="exhibition-result-close" type="button" aria-label="关闭比赛结果，重新选择对手" @click.stop="closeResult">×</button>
           <div class="exhibition-result-card">
             <img v-if="winnerInfo" :src="winnerInfo.avatar" :alt="winnerInfo.name">
             <strong>{{ winnerInfo?.name ?? '和棋' }}</strong>
@@ -192,7 +200,7 @@ onBeforeUnmount(() => {
 .exhibition-picker-close{position:absolute;right:8px;top:7px;width:32px;height:32px;border:0;background:transparent;color:#8b7b67;font-size:24px;line-height:1;cursor:pointer}
 .exhibition-tier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .exhibition-tier-heading strong{font-size:12px;color:#5b4d3e}
-.exhibition-tier-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.exhibition-tier-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .exhibition-tier{display:grid;justify-items:center;gap:5px;padding:10px 6px;border:1px solid #d6c6b0;border-radius:9px;background:#fffdf8;color:#4f4438}
 .exhibition-tier:hover{border-color:#a8834d;background:#fff8e9}
 .exhibition-tier img{width:44px;height:44px;border-radius:50%;object-fit:cover}
@@ -202,6 +210,8 @@ onBeforeUnmount(() => {
 .exhibition-status strong{color:#5b4d3e;font-size:12px}
 .exhibition-board-frame{position:relative;width:min(620px,100%);margin:0 auto;padding:5px;border:1px solid #b08c52;border-radius:12px;background:#c49e61;box-shadow:0 18px 35px #6b4f2712}
 .exhibition-result-overlay{position:absolute;inset:5px;z-index:5;display:grid;place-items:center;border-radius:8px;background:#241c1566;backdrop-filter:blur(2px)}
+.exhibition-result-close{position:absolute;right:14px;top:12px;width:38px;height:38px;border:1px solid #d6c5aa;border-radius:50%;background:#fffaf0f2;color:#6f5c47;font:400 26px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 6px 18px #2d20132e}
+.exhibition-result-close:hover{background:#fff;color:#8e4437}
 .exhibition-result-card{display:grid;justify-items:center;gap:5px;width:min(280px,84%);padding:20px 18px;border:1px solid #d6c5aa;border-radius:14px;background:#fffaf0f5;box-shadow:0 20px 50px #2d201345;text-align:center}
 .exhibition-result-card img{width:78px;height:78px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px #f5e7ce,0 10px 22px #3a2a1729}
 .exhibition-result-card strong{font:700 24px/1.2 "Songti SC","SimSun",serif;color:#7f3e32}

@@ -169,7 +169,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     ?? new PikafishEngineClient(pikafishConfigFromEnv());
   const chineseExhibition = new ChineseExhibitionService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:exhibition-state', item.state);
-  }, exhibitionEngine);
+  }, exhibitionEngine, undefined, topPikafish);
   const mist = new MistChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('mist:state', item.state);
   }, 60_000, now, record => authService.saveCompletedMistGame(record));
@@ -601,7 +601,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         done({ ok: false, code: 'INVALID_SIDE', error: '请选择红方或黑方。' });
         return;
       }
-      if (tier !== 'master' && tier !== 'training' && tier !== 'beginner' && tier !== 'novice') {
+      if (tier !== 'grandmaster' && tier !== 'master' && tier !== 'training' && tier !== 'beginner' && tier !== 'novice') {
         done({ ok: false, code: 'INVALID_TIER', error: '请选择正确的软件档位。' });
         return;
       }
