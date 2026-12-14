@@ -30,10 +30,11 @@ const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => 
   grandmasterMoveTimeMs: 2_400,
   grandmasterThreads: 2,
   grandmasterHashMb: 128,
-  grandmasterOpeningPlies: 20,
+  grandmasterOpeningPlies: 10,
   grandmasterOpeningMultiPv: 5,
   grandmasterOpeningMaxLossCp: 10,
   grandmasterSearchTimeoutMs: 9_000,
+  ponder: false,
   searchTimeoutMs: 1_000,
   startupTimeoutMs: 3_000,
   maxQueue: 0,
@@ -49,6 +50,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
     PIKAFISH_MOVE_TIME_MS: '20',
     PIKAFISH_SEARCH_TIMEOUT_MS: '20',
     PIKAFISH_MAX_QUEUE: '99',
+    PIKAFISH_PONDER: '1',
   });
   assert.equal(config.executablePath, '/opt/pikafish/pikafish');
   assert.equal(config.evalFile, '/opt/pikafish/pikafish.nnue');
@@ -68,7 +70,8 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.grandmasterMoveTimeMs, 2_400);
   assert.equal(config.grandmasterThreads, 2);
   assert.equal(config.grandmasterHashMb, 128);
-  assert.equal(config.grandmasterOpeningPlies, 20);
+  assert.equal(config.grandmasterOpeningPlies, 10);
+  assert.equal(config.ponder, true);
   assert.equal(config.grandmasterOpeningMultiPv, 5);
   assert.equal(config.grandmasterOpeningMaxLossCp, 10);
   assert.equal(config.grandmasterSearchTimeoutMs, 9_000);
@@ -128,19 +131,41 @@ test('Pikafish adapter reports unavailable when executable or configured weights
   }
 });
 
-test('Pikafish grandmaster randomizes only the first 20 plies and then always takes the best move', async () => {
+test('Pikafish grandmaster randomizes only the first 10 plies and then always takes the best move', async () => {
   const engine = new PikafishEngineClient(baseConfig({
     env: { FAKE_PIKAFISH_CANDIDATES: '1' },
     moveTimeMs: 100,
   }));
   try {
-    const openingMoves = Array.from({ length: 20 }, (_, index) => index % 2 ? 'b9c7' : 'b0c2');
+    const openingMoves = Array.from({ length: 10 }, (_, index) => index % 2 ? 'b9c7' : 'b0c2');
     const afterOpening = await engine.bestMove({
       initialFen: 'fen',
       moves: openingMoves,
       randomize: true,
     }, 'grandmaster');
     assert.equal(afterOpening, 'h2e2');
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('Pikafish reuses a completed ponder result when the opponent plays the predicted move', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: { FAKE_PIKAFISH_CANDIDATES: '1', FAKE_PIKAFISH_PONDER: '1' },
+    moveTimeMs: 100,
+    ponder: true,
+    grandmasterOpeningPlies: 0,
+  }));
+  try {
+    const first = await engine.bestMove({ initialFen: 'fen', moves: [], randomize: false }, 'grandmaster');
+    assert.equal(first, 'h2e2');
+    await new Promise(resolve => setTimeout(resolve, 40));
+    const second = await engine.bestMove({
+      initialFen: 'fen',
+      moves: ['h2e2', 'b9c7'],
+      randomize: false,
+    }, 'grandmaster');
+    assert.equal(second, 'h2e2');
   } finally {
     engine.dispose();
   }

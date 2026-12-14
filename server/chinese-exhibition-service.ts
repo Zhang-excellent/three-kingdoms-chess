@@ -220,18 +220,27 @@ export class ChineseExhibitionService {
         this.finishByGame();
         return;
       }
-      if (this.game.history.length >= CHINESE_EXHIBITION_DRAW_PLIES && engine.evaluate) {
+      const evaluationEngine = this.topEngine ?? this.engine;
+      if (this.game.history.length >= CHINESE_EXHIBITION_DRAW_PLIES && evaluationEngine?.evaluate) {
         try {
-          const evaluation = await engine.evaluate({
+          const evaluation = await evaluationEngine.evaluate({
             initialFen,
             moves: chineseUciHistory(this.game),
           });
-          if (evaluation.mate === null && evaluation.cp !== null) {
-            const redCp = this.game.turn === 'black' ? -evaluation.cp : evaluation.cp;
+          if (evaluation.mate !== null || evaluation.cp !== null) {
+            const raw = evaluation.mate !== null
+              ? (evaluation.mate > 0 ? 1_000_000 : -1_000_000)
+              : evaluation.cp!;
+            const redCp = this.game.turn === 'black' ? -raw : raw;
             if (Math.abs(redCp) < CHINESE_EXHIBITION_DRAW_CP) {
               this.finishDraw('draw');
               return;
             }
+            const winner: ChineseSide = redCp > 0 ? 'red' : 'black';
+            if (winner === 'red') this.score.redWins++;
+            else this.score.blackWins++;
+            this.finish(winner, 'adjudication', redCp);
+            return;
           }
         } catch {
           // Evaluation is advisory; continue the game if it fails.
@@ -285,14 +294,19 @@ export class ChineseExhibitionService {
     this.finish(null, reason);
   }
 
-  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason']): void {
+  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason'], evalRedCp?: number): void {
     if (!this.game) return;
     if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTurnTimer = null;
     this.phase = 'finished';
     this.thinking = false;
     this.gamesPlayed++;
-    this.lastResult = { winner, reason, plies: this.game.history.length };
+    this.lastResult = {
+      winner,
+      reason,
+      plies: this.game.history.length,
+      ...(evalRedCp === undefined ? {} : { evalRedCp }),
+    };
     this.version++;
     this.onChanged(this);
     if (this.gamesPlayed >= this.totalGames) {

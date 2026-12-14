@@ -8,12 +8,14 @@ class LoopEngine implements ChineseEngineClient {
   readonly configured = true;
   readonly tiers: Array<ChineseEngineTier | undefined> = [];
   private readonly moves = ['b0c2', 'b9c7', 'c2b0', 'c7b9'];
+  private readonly evalCp: number;
+  constructor(evalCp = 0) { this.evalCp = evalCp; }
   async bestMove(request: ChineseEngineRequest, tier?: ChineseEngineTier): Promise<string | null> {
     this.tiers.push(tier);
     return this.moves[request.moves.length % this.moves.length] ?? null;
   }
   async evaluate(_request: ChineseEngineRequest): Promise<ChineseEngineEvaluation> {
-    return { cp: 0, mate: null };
+    return { cp: this.evalCp, mate: null };
   }
   dispose(): void {}
 }
@@ -42,6 +44,28 @@ test('exhibition table starts after both sides choose a tier and draws at the 12
     await new Promise(resolve => setTimeout(resolve, 80));
     assert.equal(service.watch('late-viewer').phase, 'finished');
     assert.equal(service.reset().phase, 'lobby');
+  } finally {
+    service.dispose();
+  }
+});
+
+test('exhibition table adjudicates a 30cp-or-greater advantage at 120 plies', async () => {
+  const service = new ChineseExhibitionService(() => undefined, new LoopEngine(40), 0);
+  try {
+    service.watch('viewer');
+    service.selectTier('red', 'master');
+    let state = service.selectTier('black', 'training');
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline && state.phase !== 'finished') {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      state = service.watch('viewer');
+    }
+    assert.equal(state.phase, 'finished');
+    assert.equal(state.lastResult?.winner, 'red');
+    assert.equal(state.lastResult?.reason, 'adjudication');
+    assert.equal(state.lastResult?.evalRedCp, 40);
+    assert.equal(state.lastResult?.plies, 120);
+    assert.equal(state.score.redWins, 1);
   } finally {
     service.dispose();
   }

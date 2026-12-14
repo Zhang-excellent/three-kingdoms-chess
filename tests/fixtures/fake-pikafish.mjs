@@ -18,10 +18,11 @@ for await (const raw of input) {
       for (const [index, [move, cp]] of candidates.entries()) {
         process.stdout.write(`info depth 1 multipv ${index + 1} score cp ${cp} pv ${move}\n`);
       }
-      process.stdout.write('bestmove h2e2\n');
+      process.stdout.write(`bestmove h2e2${process.env.FAKE_PIKAFISH_PONDER === '1' ? ' ponder b9c7' : ''}\n`);
     } else {
+      const ponder = process.env.FAKE_PIKAFISH_PONDER === '1' ? ' ponder b9c7' : '';
       process.stdout.write(`info depth 1 score cp 20 pv ${process.env.FAKE_PIKAFISH_MOVE || 'h2e2'}\n`);
-      process.stdout.write(`bestmove ${process.env.FAKE_PIKAFISH_MOVE || 'h2e2'}\n`);
+      process.stdout.write(`bestmove ${process.env.FAKE_PIKAFISH_MOVE || 'h2e2'}${ponder}\n`);
     }
   } else if (line === 'quit') {
     process.exit(0);

@@ -13,6 +13,7 @@ import { BeastChessService } from './beast-chess-service.ts';
 import { MistChessService } from './mist-chess-service.ts';
 import { PikafishEngineClient, pikafishConfigFromEnv } from './pikafish-engine.ts';
 import type { ChineseEngineClient } from './pikafish-engine.ts';
+import { ChineseOpeningBookEngine, loadOpeningBook } from './chinese-opening-book.ts';
 import { AuthService, type AuthFailure, type AuthResult } from './auth-service.ts';
 import { REMEMBER_SESSION_SECONDS } from '../src/auth.ts';
 import type { AuthUser } from '../src/auth.ts';
@@ -149,13 +150,17 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     for (const item of service.views()) io.to(item.socketId).emit('horse:state', item.state);
   }, 60_000, now);
   const pikafishConfig = pikafishConfigFromEnv();
-  const pikafish = options.chineseEngine ?? new PikafishEngineClient(pikafishConfig);
-  const topPikafish = options.chineseTopEngine ?? options.chineseEngine ?? new PikafishEngineClient({
+  const pikafish = options.chineseEngine ?? new PikafishEngineClient({ ...pikafishConfig, ponder: false });
+  const topEngineClient = options.chineseTopEngine ?? options.chineseEngine ?? new PikafishEngineClient({
     ...pikafishConfig,
     threads: pikafishConfig.grandmasterThreads,
     hashMb: pikafishConfig.grandmasterHashMb,
     moveTimeMs: pikafishConfig.grandmasterMoveTimeMs,
+    ponder: pikafishConfig.ponder,
   });
+  const topPikafish = options.chineseTopEngine || options.chineseEngine
+    ? topEngineClient
+    : new ChineseOpeningBookEngine(topEngineClient, loadOpeningBook());
   const engineMinDelayMs = options.chineseEngineMinDelayMs
     ?? (options.chineseEngine || options.chineseTopEngine ? 0 : 1_000);
   const chineseTables = ([1, 2] as const).map(table => new ChineseChessService(service => {
@@ -169,7 +174,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   };
   const exhibitionEngine = options.chineseExhibitionEngine
     ?? options.chineseEngine
-    ?? new PikafishEngineClient(pikafishConfigFromEnv());
+    ?? new PikafishEngineClient({ ...pikafishConfig, ponder: false });
   const chineseExhibition = new ChineseExhibitionService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:exhibition-state', item.state);
   }, exhibitionEngine, undefined, topPikafish);
