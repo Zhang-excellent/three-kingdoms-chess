@@ -82,6 +82,7 @@ export class ChineseChessService {
   private readonly now: () => number;
   private readonly engine: ChineseEngineClient | null;
   private readonly topEngine: ChineseEngineClient | null;
+  private readonly engineMinDelayMs: number;
   private readonly onCompleted: (record: ArchivedChineseGameRecord) => void;
   private readonly table: 1 | 2;
   private phase: ChinesePhase = 'lobby';
@@ -113,12 +114,14 @@ export class ChineseChessService {
     engine: ChineseEngineClient | null = null,
     onCompleted: (record: ArchivedChineseGameRecord) => void = () => undefined,
     table: 1 | 2 = 1,
-    topEngine: ChineseEngineClient | null = null) {
+    topEngine: ChineseEngineClient | null = null,
+    engineMinDelayMs = 0) {
     this.onChanged = onChanged;
     this.disconnectGraceMs = disconnectGraceMs;
     this.now = now;
     this.engine = engine;
     this.topEngine = topEngine;
+    this.engineMinDelayMs = Math.max(0, engineMinDelayMs);
     this.onCompleted = onCompleted;
     this.table = table;
   }
@@ -563,10 +566,19 @@ export class ChineseChessService {
     this.engineThinking = true;
     this.engineError = null;
     this.version++;
-    void engine.bestMove({ initialFen, moves, randomize }, this.engineTier).then(bestMove => {
+    const startedAt = Date.now();
+    void engine.bestMove({ initialFen, moves, randomize }, this.engineTier).then(async bestMove => {
       if (generation !== this.engineGeneration || !this.game || this.gameToken !== gameToken
         || this.phase !== 'playing' || this.game.turn !== engineSide
         || this.game.history.length !== expectedHistoryLength) return;
+      const pacedTier = this.engineTier === 'training' || this.engineTier === 'beginner' || this.engineTier === 'novice';
+      if (pacedTier && this.engineMinDelayMs > 0) {
+        const remaining = this.engineMinDelayMs - (Date.now() - startedAt);
+        if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+        if (generation !== this.engineGeneration || !this.game || this.gameToken !== gameToken
+          || this.phase !== 'playing' || this.game.turn !== engineSide
+          || this.game.history.length !== expectedHistoryLength) return;
+      }
       if (!bestMove) {
         if (allLegalChineseMoves(this.game, engineSide).length === 0) {
           const winner = engineSide === 'red' ? 'black' : 'red';

@@ -36,6 +36,7 @@ export interface OnlineServerOptions {
   now?: () => number;
   chineseEngine?: ChineseEngineClient;
   chineseTopEngine?: ChineseEngineClient;
+  chineseEngineMinDelayMs?: number;
   chineseExhibitionEngine?: ChineseEngineClient;
 }
 
@@ -155,9 +156,11 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     hashMb: pikafishConfig.grandmasterHashMb,
     moveTimeMs: pikafishConfig.grandmasterMoveTimeMs,
   });
+  const engineMinDelayMs = options.chineseEngineMinDelayMs
+    ?? (options.chineseEngine || options.chineseTopEngine ? 0 : 1_000);
   const chineseTables = ([1, 2] as const).map(table => new ChineseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
-  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record), table, topPikafish));
+  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record), table, topPikafish, engineMinDelayMs));
   const chinese = chineseTables[0];
   const chineseFor = (value: unknown): ChineseChessService =>
     value === 2 || value === '2' ? chineseTables[1] : chineseTables[0];
