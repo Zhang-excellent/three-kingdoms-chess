@@ -376,7 +376,10 @@ async function changeAccountPassword(currentPassword: string, newPassword: strin
 }
 async function uploadAccountAvatar(avatarData: string | null) {
   const result = await auth.uploadAvatar(avatarData);
-  if (!result.ok) return;
+  if (!result.ok) {
+    if (result.code === 'UNAUTHENTICATED') auth.setError('登录已过期，请重新登录后再上传头像。');
+    return;
+  }
   authNotice.value = avatarData ? '头像已更新。' : '已恢复默认头像。';
   await online.authChanged();
 }

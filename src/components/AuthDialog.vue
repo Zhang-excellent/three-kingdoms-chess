@@ -61,6 +61,8 @@ const historySection = ref<'home' | 'three' | 'chinese' | 'mist'>('home');
 const avatarInput = ref<HTMLInputElement | null>(null);
 const avatarError = ref('');
 const avatarUrl = computed(() => backendAssetUrl(props.user?.avatarUrl));
+const avatarMessage = computed(() => avatarError.value || props.error);
+watch(() => props.user?.avatarUrl, () => { avatarError.value = ''; });
 const title = computed(() => mode.value === 'register' ? '注册账号' : '登录');
 const registrationUsernameError = computed(() => registerUsername.value ? usernameError(registerUsername.value) ?? '' : '');
 const registrationPasswordError = computed(() => registerPassword.value ? passwordError(registerPassword.value) ?? '' : '');
@@ -114,9 +116,15 @@ async function uploadAvatarFile(event: Event) {
   const file = input.files?.[0];
   input.value = '';
   avatarError.value = '';
+  emit('clearError');
   if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-    avatarError.value = '请选择 PNG、JPEG 或 WebP 图片。';
+  const imageName = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+  if (!file.type.startsWith('image/') && !imageName) {
+    avatarError.value = '请选择 PNG、JPEG、WebP 等图片文件。';
+    return;
+  }
+  if (file.size > 30 * 1024 * 1024) {
+    avatarError.value = '图片超过 30MB，请换一张小一些的图片。';
     return;
   }
   try {
@@ -132,8 +140,9 @@ async function uploadAvatarFile(event: Event) {
     context.drawImage(image, sourceX, sourceY, sourceSize, sourceSize, 0, 0, 256, 256);
     let dataUrl = canvas.toDataURL('image/webp', 0.84);
     if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-    if (dataUrl.length > 410_000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-    if (dataUrl.length > 410_000) throw new Error('图片压缩后仍然过大，请换一张。');
+    // The server stores at most 300KB after base64 decoding; keep a safe margin.
+    if (dataUrl.length > 400_000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+    if (dataUrl.length > 400_000) throw new Error('图片压缩后仍然过大，请换一张。');
     emit('uploadAvatar', dataUrl);
   } catch (error) {
     avatarError.value = error instanceof Error ? error.message : '头像处理失败，请换一张图片。';
@@ -144,7 +153,10 @@ function loadImage(file: File): Promise<HTMLImageElement> {
     const image = new Image();
     const url = URL.createObjectURL(file);
     image.onload = () => { URL.revokeObjectURL(url); resolveImage(image); };
-    image.onerror = () => { URL.revokeObjectURL(url); rejectImage(new Error('无法读取这张图片。')); };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      rejectImage(new Error('无法读取这张图片；如果是 HEIC 等格式，请先转为 JPG/PNG/WebP。'));
+    };
     image.src = url;
   });
 }
@@ -189,9 +201,9 @@ defineExpose({ open, close });
           <div class="avatar-actions">
             <button type="button" class="tool-button" :disabled="busy" @click="avatarInput?.click()">上传头像</button>
             <button v-if="user.avatarUrl" type="button" class="tool-button" :disabled="busy" @click="emit('uploadAvatar', null)">恢复默认</button>
-            <input ref="avatarInput" class="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择头像图片" @change="uploadAvatarFile">
+            <input ref="avatarInput" class="avatar-file-input" type="file" accept="image/*" aria-label="选择头像图片" @change="uploadAvatarFile">
           </div>
-          <p v-if="avatarError" class="auth-field-note invalid">{{ avatarError }}</p>
+          <p v-if="avatarMessage" class="auth-field-note invalid">{{ avatarMessage }}</p>
         </div>
       </header>
 
