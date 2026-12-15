@@ -80,7 +80,7 @@ test('Pikafish engine seat can switch back, play black, report failure and retry
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
   await wrapper.get('.engine-choice[data-tier="master"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('东邪-黄药师'), 'engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/huang-yaoshi.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/huang-yaoshi.png?v=2');
   await wrapper.get('.opponent-seat').trigger('click');
   await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '切回等待棋友')!.trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('等待棋友'), 'engine did not switch back');
@@ -127,7 +127,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   assert.match(wrapper.get('.engine-choice[data-tier="master"]').text(), /黄药师.*5 秒/);
   await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png?v=2');
   assert.equal(wrapper.get('.opponent-seat').text().includes('软件对手'), false);
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine management did not open');
@@ -138,7 +138,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not reopen');
   await wrapper.get('.engine-choice[data-tier="beginner"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('尹志平'), 'beginner engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/yin-zhiping.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/yin-zhiping.png?v=2');
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'beginner engine management did not open');
   await wrapper.findAll('.engine-seat-dialog button').find(button => button.text() === '切回等待棋友')!.trigger('click');
@@ -147,7 +147,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not reopen for novice');
   await wrapper.get('.engine-choice[data-tier="novice"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('郭啸天'), 'novice engine seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/guo-xiaotian-weak.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/guo-xiaotian-weak.png?v=2');
 });
 
 test('Pikafish can take black while the human stays red and reply to a human move', async t => {
@@ -189,5 +189,5 @@ test('grandmaster opponent renders Wang Chongyang with its own avatar', async t 
   assert.match(wrapper.get('.engine-choice[data-tier="grandmaster"]').text(), /王重阳.*开局库.*5 秒/);
   await wrapper.get('.engine-choice[data-tier="grandmaster"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('王重阳'), 'grandmaster seat did not render');
-  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/wang-chongyang.png');
+  assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/wang-chongyang.png?v=2');
 });
