@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="26%" r="84%">
+      <stop offset="0" stop-color="#5d4a32"/>
+      <stop offset="0.58" stop-color="#32281c"/>
+      <stop offset="1" stop-color="#17110b"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b5e3c"/>
+      <stop offset="0.55" stop-color="#684328"/>
+      <stop offset="1" stop-color="#3d2717"/>
+    </linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8d7b8"/>
+      <stop offset="1" stop-color="#bfa480"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9cbb2"/>
+      <stop offset="1" stop-color="#9e8d73"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3b485"/>
+      <stop offset="1" stop-color="#b07b51"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d2826"/>
+      <stop offset="1" stop-color="#131110"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a77b4c"/>
+      <stop offset="1" stop-color="#5e3c20"/>
+    </linearGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e3e2dc"/>
+      <stop offset="0.5" stop-color="#a6a6a0"/>
+      <stop offset="1" stop-color="#666b6a"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f5d99d" stop-opacity="0.95"/>
+      <stop offset="0.7" stop-color="#e5bc79" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#e5bc79" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.055"/></feComponentTransfer>
+    </filter>
+    <clipPath id="circle"><circle cx="256" cy="256" r="248"/></clipPath>
+  </defs>
+  <g clip-path="url(#circle)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <circle cx="384" cy="112" r="86" fill="url(#moon)"/>
+    <circle cx="384" cy="112" r="48" fill="#f0c98a" opacity="0.24" filter="url(#soft)"/>
+    <!-- forest / mountains -->
+    <path d="M0 348 L76 286 L152 324 L226 262 L304 330 L390 278 L512 340 L512 512 L0 512Z" fill="#241d15"/>
+    <path d="M0 400 L92 344 L178 386 L270 334 L362 394 L448 344 L512 382 L512 512 L0 512Z" fill="#1a140f"/>
+    <path d="M0 458 L116 416 L226 450 L338 406 L444 448 L512 424 L512 512 L0 512Z" fill="#0f0b08"/>
+    <!-- pine branch -->
+    <g>
+      <path d="M380 214 C414 204 442 190 472 168" fill="none" stroke="#231a12" stroke-width="9" stroke-linecap="round"/>
+      <path d="M404 204 C416 182 420 160 416 140 M432 190 C446 174 458 158 466 140 M418 196 C438 202 458 200 478 190" fill="none" stroke="#24301f" stroke-width="6" stroke-linecap="round"/>
+      <g fill="#3e5032" opacity="0.9">
+        <path d="M402 144 C414 136 428 138 438 148 C426 152 412 152 402 144Z"/>
+        <path d="M454 146 C466 138 480 140 490 150 C478 154 464 154 454 146Z"/>
+        <path d="M468 196 C480 188 494 190 504 200 C492 204 478 204 468 196Z"/>
+      </g>
+    </g>
+
+    <!-- axe over right shoulder -->
+    <g>
+      <path d="M330 470 L422 192" stroke="#3d2815" stroke-width="19" stroke-linecap="round"/>
+      <path d="M330 470 L422 192" stroke="url(#wood)" stroke-width="13" stroke-linecap="round"/>
+      <path d="M418 196 L434 136" stroke="url(#iron)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M396 168 C410 146 438 132 468 136 C458 158 438 178 410 188 C402 184 396 178 396 168Z" fill="url(#iron)" stroke="#4f5352" stroke-width="2"/>
+      <path d="M408 164 C424 150 442 142 458 142" fill="none" stroke="#f5f1e5" stroke-width="2.5" opacity="0.65"/>
+      <path d="M396 168 L422 192" stroke="#4b4034" stroke-width="6" stroke-linecap="round"/>
+    </g>
+
+    <!-- robe -->
+    <path d="M130 512 C146 420 178 352 228 312 L284 312 C336 354 366 430 378 512Z" fill="url(#robe)"/>
+    <path d="M190 512 C198 438 214 388 242 346 L270 346 C298 390 314 444 322 512Z" fill="url(#inner)"/>
+    <path d="M242 346 L256 388 L270 346" fill="none" stroke="#5a3a21" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M154 512 C170 426 198 356 240 316" fill="none" stroke="#b68152" stroke-width="12" opacity="0.5"/>
+    <path d="M354 512 C338 428 312 360 272 320" fill="none" stroke="#3d2514" stroke-width="13" opacity="0.72"/>
+    <path d="M130 512 C146 430 170 382 198 346" fill="none" stroke="#362112" stroke-width="2" opacity="0.55"/>
+    <path d="M378 512 C364 432 340 384 310 350" fill="none" stroke="#362112" stroke-width="2" opacity="0.55"/>
+    <!-- fur collar -->
+    <path d="M170 356 C188 334 218 318 244 310 L232 344 C210 352 190 364 178 382Z" fill="url(#fur)"/>
+    <path d="M344 356 C326 334 296 318 270 310 L282 344 C304 352 324 364 336 382Z" fill="url(#fur)"/>
+    <path d="M176 380 C194 360 218 350 242 344 M338 380 C320 360 296 350 272 344" fill="none" stroke="#f0e6d3" stroke-width="3" opacity="0.45" stroke-linecap="round"/>
+    <path d="M230 294 L282 294 L298 324 L256 352 L214 324Z" fill="url(#inner)"/>
+    <path d="M234 280 L278 280 L278 308 L256 296 L234 308Z" fill="#d8c19c"/>
+    <path d="M242 276 L242 310 C242 326 249 336 256 342 C263 336 270 326 270 310 L270 276Z" fill="url(#skin)"/>
+
+    <!-- broad head -->
+    <path d="M192 198 C190 150 218 116 256 116 C294 116 322 150 320 198 L316 234 C312 276 288 300 256 300 C224 300 200 276 196 234Z" fill="url(#skin)"/>
+    <ellipse cx="188" cy="226" rx="13" ry="22" fill="#c58f62"/>
+    <ellipse cx="324" cy="226" rx="13" ry="22" fill="#bc8559"/>
+    <!-- short rough hair -->
+    <path d="M192 198 C188 150 214 116 256 114 C298 112 324 148 320 198 C308 172 288 158 256 156 C226 154 204 170 192 198Z" fill="url(#hair)"/>
+    <path d="M200 168 C208 142 230 128 256 126 C282 126 302 140 312 164 C294 148 276 142 256 142 C236 142 218 150 200 168Z" fill="#3d3632"/>
+    <path d="M208 148 C218 132 234 124 250 122 C240 134 234 148 232 162Z" fill="#544a44" opacity="0.6"/>
+    <path d="M304 148 C294 132 278 124 262 122 C272 134 278 148 280 162Z" fill="#544a44" opacity="0.6"/>
+    <!-- headband -->
+    <path d="M188 176 C216 156 296 156 324 176 L320 198 C292 178 220 178 192 198Z" fill="#7c3a2a"/>
+    <path d="M190 180 C218 160 294 160 322 180" fill="none" stroke="#b16a4c" stroke-width="4" opacity="0.7"/>
+    <path d="M316 178 C344 176 366 192 378 214 C360 204 342 200 322 204Z" fill="#6d3023"/>
+    <path d="M316 190 C340 194 358 210 366 232 C350 218 334 212 318 212Z" fill="#58251c"/>
+
+    <!-- thick brows, rugged eyes -->
+    <path d="M206 202 C220 190 238 190 250 198" fill="none" stroke="#231a15" stroke-width="9" stroke-linecap="round"/>
+    <path d="M262 198 C274 190 292 190 306 202" fill="none" stroke="#231a15" stroke-width="9" stroke-linecap="round"/>
+    <path d="M214 214 C226 208 240 208 250 213" fill="none" stroke="#3d2618" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M262 213 C272 208 286 208 298 214" fill="none" stroke="#3d2618" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="234" cy="218" r="4.2" fill="#1c110b"/>
+    <circle cx="278" cy="218" r="4.2" fill="#1c110b"/>
+    <path d="M256 212 L248 242 C250 248 260 248 263 242" fill="none" stroke="#996644" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M230 258 C242 252 270 252 282 258 C276 270 266 276 256 276 C246 276 236 270 230 258Z" fill="#33231b"/>
+    <path d="M242 266 C250 270 262 270 270 266" fill="none" stroke="#a24f3d" stroke-width="3" stroke-linecap="round"/>
+    <!-- stubble -->
+    <g fill="#2f2621" opacity="0.78">
+      <path d="M198 248 C198 274 214 292 234 302 C240 306 248 308 256 308 C264 308 272 306 278 302 C298 292 314 274 314 248 C306 268 298 280 286 286 C276 294 266 298 256 298 C246 298 236 294 226 286 C214 280 206 268 198 248Z"/>
+    </g>
+    <g fill="#3c312b" opacity="0.55">
+      <circle cx="214" cy="272" r="2.2"/><circle cx="224" cy="286" r="2.2"/><circle cx="238" cy="296" r="2.2"/>
+      <circle cx="272" cy="296" r="2.2"/><circle cx="286" cy="286" r="2.2"/><circle cx="298" cy="272" r="2.2"/>
+      <circle cx="256" cy="302" r="2.2"/><circle cx="244" cy="304" r="2"/><circle cx="268" cy="304" r="2"/>
+    </g>
+    <path d="M228 294 C236 306 244 316 250 330 C256 320 264 310 272 300 C260 304 240 304 228 294Z" fill="#2a211c" opacity="0.8"/>
+    <!-- small scar -->
+    <path d="M292 228 L300 244" stroke="#b16f51" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+
+    <rect width="512" height="512" filter="url(#grain)" opacity="0.5"/>
+    <circle cx="256" cy="256" r="246" fill="none" stroke="#d6bd83" stroke-width="3" opacity="0.85"/>
+    <circle cx="256" cy="256" r="238" fill="none" stroke="#0b1116" stroke-width="4" opacity="0.5"/>
+  </g>
+</svg>

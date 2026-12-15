@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="26%" r="84%">
+      <stop offset="0" stop-color="#3d6074"/>
+      <stop offset="0.58" stop-color="#203747"/>
+      <stop offset="1" stop-color="#0e1923"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9d5dc"/>
+      <stop offset="0.55" stop-color="#87b0bd"/>
+      <stop offset="1" stop-color="#547b8a"/>
+    </linearGradient>
+    <linearGradient id="robeOuter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d7e7e7"/>
+      <stop offset="1" stop-color="#9cbdc4"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2d3b2"/>
+      <stop offset="1" stop-color="#d6a17c"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#302c2c"/>
+      <stop offset="1" stop-color="#141313"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff7e6"/>
+      <stop offset="1" stop-color="#e6d3b5"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#eaf2e9" stop-opacity="0.92"/>
+      <stop offset="0.7" stop-color="#c6dedc" stop-opacity="0.58"/>
+      <stop offset="1" stop-color="#c6dedc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.05"/></feComponentTransfer>
+    </filter>
+    <clipPath id="circle"><circle cx="256" cy="256" r="248"/></clipPath>
+  </defs>
+  <g clip-path="url(#circle)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <circle cx="386" cy="116" r="88" fill="url(#moon)"/>
+    <circle cx="386" cy="116" r="48" fill="#d9ece8" opacity="0.24" filter="url(#soft)"/>
+    <!-- soft clouds -->
+    <g fill="none" stroke="#a9c9ce" stroke-width="3" opacity="0.27" stroke-linecap="round">
+      <path d="M36 176 C94 148 148 162 196 140 C240 122 284 142 324 126"/>
+      <path d="M44 196 C102 170 156 182 204 162 C250 144 294 162 334 146"/>
+      <path d="M348 176 C394 154 438 160 478 144"/>
+    </g>
+    <path d="M0 356 L92 288 L166 330 L242 266 L322 332 L402 286 L512 348 L512 512 L0 512Z" fill="#152b37"/>
+    <path d="M0 404 L100 350 L190 392 L284 338 L374 396 L456 346 L512 384 L512 512 L0 512Z" fill="#10222c"/>
+    <path d="M0 458 L120 414 L230 450 L344 408 L448 448 L512 426 L512 512 L0 512Z" fill="#0a161e"/>
+
+    <!-- robe -->
+    <path d="M158 512 C168 430 194 360 238 316 L274 316 C322 360 348 432 356 512Z" fill="url(#robe)"/>
+    <path d="M190 512 C200 438 216 388 242 348 L270 348 C296 390 312 442 320 512Z" fill="url(#robeOuter)" opacity="0.78"/>
+    <path d="M242 348 L256 386 L270 348" fill="none" stroke="#5c8798" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M176 512 C188 428 210 360 244 320" fill="none" stroke="#e5f0ee" stroke-width="12" opacity="0.6"/>
+    <path d="M336 512 C326 430 302 362 268 322" fill="none" stroke="#547b8a" stroke-width="11" opacity="0.7"/>
+    <path d="M158 512 C168 434 190 388 214 354" fill="none" stroke="#3c6374" stroke-width="2" opacity="0.5"/>
+    <path d="M356 512 C346 436 326 390 302 356" fill="none" stroke="#3c6374" stroke-width="2" opacity="0.5"/>
+    <path d="M232 296 L280 296 L294 326 L256 346 L218 326Z" fill="url(#robeOuter)"/>
+    <path d="M236 284 L276 284 L276 312 L256 300 L236 312Z" fill="#e9dfca"/>
+    <path d="M244 282 L244 314 C244 328 250 336 256 340 C262 336 268 328 268 314 L268 282Z" fill="url(#skin)"/>
+
+    <!-- head, round youthful -->
+    <ellipse cx="256" cy="216" rx="61" ry="70" fill="url(#skin)"/>
+    <ellipse cx="193" cy="224" rx="12" ry="20" fill="#daa984"/>
+    <ellipse cx="319" cy="224" rx="12" ry="20" fill="#d3a17b"/>
+    <!-- black hair with bangs -->
+    <path d="M194 206 C190 148 218 118 256 118 C294 118 322 148 318 206 C308 184 294 172 272 164 C262 160 250 160 240 164 C218 172 204 184 194 206Z" fill="url(#hair)"/>
+    <path d="M204 188 C214 154 234 138 256 136 C278 138 298 154 308 188 C292 172 274 162 256 162 C238 162 220 172 204 188Z" fill="#353132"/>
+    <path d="M214 170 C222 154 236 146 250 144 C240 154 234 166 230 182Z" fill="#4c4647" opacity="0.7"/>
+    <path d="M296 164 C288 150 276 142 262 140 C272 150 278 164 282 180Z" fill="#4c4647" opacity="0.7"/>
+    <path d="M196 200 C190 178 198 160 208 148 C204 164 202 182 206 198Z" fill="#2a2728"/>
+    <path d="M316 200 C322 178 314 160 304 148 C308 164 310 182 306 198Z" fill="#2a2728"/>
+    <!-- topknot with blue ribbon -->
+    <path d="M236 126 C246 112 268 112 278 126 C272 134 264 138 256 132 C248 138 240 134 236 126Z" fill="#221f20"/>
+    <ellipse cx="256" cy="112" rx="23" ry="15" fill="#262223"/>
+    <rect x="249" y="94" width="14" height="26" rx="7" fill="#8cb9c5"/>
+    <path d="M228 92 L284 92" stroke="#c9e0e3" stroke-width="6" stroke-linecap="round"/>
+    <path d="M284 104 C300 100 316 106 326 118 C312 116 300 120 292 130Z" fill="#5f97aa"/>
+    <path d="M284 114 C298 114 310 122 318 134 C306 126 296 126 286 130Z" fill="#477c90"/>
+
+    <!-- young face, big eyes -->
+    <path d="M212 192 C224 184 238 184 248 191" fill="none" stroke="#3d302b" stroke-width="5" stroke-linecap="round"/>
+    <path d="M264 191 C274 184 288 184 300 192" fill="none" stroke="#3d302b" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="232" cy="210" rx="8" ry="9" fill="#fff8ec"/>
+    <ellipse cx="280" cy="210" rx="8" ry="9" fill="#fff8ec"/>
+    <circle cx="233" cy="211" r="4.6" fill="#34251d"/>
+    <circle cx="279" cy="211" r="4.6" fill="#34251d"/>
+    <circle cx="231" cy="209" r="1.6" fill="#fff"/>
+    <circle cx="277" cy="209" r="1.6" fill="#fff"/>
+    <path d="M256 212 L252 238 C254 242 259 242 261 238" fill="none" stroke="#b78561" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M238 254 C246 260 266 260 274 254" fill="none" stroke="#9a5e4f" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="216" cy="238" rx="10" ry="6" fill="#dd8e7e" opacity="0.3"/>
+    <ellipse cx="296" cy="238" rx="10" ry="6" fill="#dd8e7e" opacity="0.3"/>
+
+    <!-- open book held at chest -->
+    <g>
+      <path d="M196 398 C214 386 238 386 256 396 C274 386 298 386 316 398 L330 470 C306 460 280 462 256 474 C232 462 206 460 182 470Z" fill="#355a6b"/>
+      <path d="M204 396 C220 388 240 388 256 398 L256 468 C238 458 214 458 190 466Z" fill="url(#page)"/>
+      <path d="M308 396 C292 388 272 388 256 398 L256 468 C274 458 298 458 322 466Z" fill="url(#page)"/>
+      <path d="M256 398 L256 468" stroke="#b9a486" stroke-width="2.5"/>
+      <g stroke="#b7a389" stroke-width="2" opacity="0.65" stroke-linecap="round">
+        <path d="M210 412 C222 408 234 408 246 414"/><path d="M210 424 C222 420 234 420 246 426"/>
+        <path d="M210 436 C222 432 234 432 246 438"/><path d="M266 414 C278 408 290 408 302 412"/>
+        <path d="M266 426 C278 420 290 420 302 424"/><path d="M266 438 C278 432 290 432 302 436"/>
+      </g>
+      <path d="M352 416 L352 452" stroke="#8e4b3e" stroke-width="4" stroke-linecap="round"/>
+      <!-- hands -->
+      <path d="M178 414 C190 406 204 408 214 418 C220 426 216 438 204 442 C192 444 178 438 172 428Z" fill="url(#skin)"/>
+      <path d="M322 418 C334 408 348 408 358 416 C364 426 356 438 344 440 C332 442 322 434 318 426Z" fill="url(#skin)"/>
+      <path d="M184 424 C192 426 198 430 202 436 M340 426 C332 428 326 432 322 438" fill="none" stroke="#bd8a66" stroke-width="2.8" stroke-linecap="round"/>
+    </g>
+
+    <rect width="512" height="512" filter="url(#grain)" opacity="0.5"/>
+    <circle cx="256" cy="256" r="246" fill="none" stroke="#d6bd83" stroke-width="3" opacity="0.85"/>
+    <circle cx="256" cy="256" r="238" fill="none" stroke="#0b1116" stroke-width="4" opacity="0.5"/>
+  </g>
+</svg>

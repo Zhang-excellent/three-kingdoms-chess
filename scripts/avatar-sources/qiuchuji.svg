@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="38%" cy="26%" r="84%">
+      <stop offset="0" stop-color="#6b3a32"/>
+      <stop offset="0.58" stop-color="#3c1d1b"/>
+      <stop offset="1" stop-color="#1a0c0c"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a3d35"/>
+      <stop offset="0.55" stop-color="#722a26"/>
+      <stop offset="1" stop-color="#451513"/>
+    </linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3e5cc"/>
+      <stop offset="1" stop-color="#cdb692"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8c09a"/>
+      <stop offset="1" stop-color="#bd815b"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#272324"/>
+      <stop offset="1" stop-color="#100e0e"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2eee6"/>
+      <stop offset="0.55" stop-color="#bac1c4"/>
+      <stop offset="1" stop-color="#7e878c"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f8dc9e" stop-opacity="0.95"/>
+      <stop offset="0.7" stop-color="#eec27e" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#eec27e" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.055"/></feComponentTransfer>
+    </filter>
+    <clipPath id="circle"><circle cx="256" cy="256" r="248"/></clipPath>
+  </defs>
+  <g clip-path="url(#circle)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <circle cx="386" cy="112" r="88" fill="url(#moon)"/>
+    <circle cx="386" cy="112" r="50" fill="#f5cb84" opacity="0.24" filter="url(#soft)"/>
+    <!-- fiery clouds -->
+    <g fill="none" stroke="#c46a45" stroke-width="3.5" opacity="0.35" stroke-linecap="round">
+      <path d="M36 170 C96 138 150 150 200 128 C246 108 286 128 326 112"/>
+      <path d="M44 190 C104 162 158 174 208 152 C254 132 294 152 334 136"/>
+      <path d="M350 170 C396 146 442 154 480 136"/>
+      <path d="M42 216 C100 194 144 202 190 184"/>
+    </g>
+    <!-- mountains / banners -->
+    <path d="M0 350 L92 270 L166 326 L242 246 L322 326 L402 276 L512 342 L512 512 L0 512Z" fill="#241210"/>
+    <path d="M0 402 L104 332 L192 386 L284 320 L374 390 L456 336 L512 378 L512 512 L0 512Z" fill="#170c0b"/>
+    <path d="M0 458 L122 408 L232 448 L346 400 L448 446 L512 420 L512 512 L0 512Z" fill="#0d0707"/>
+
+    <!-- scabbard and sword hilt behind right shoulder -->
+    <g>
+      <path d="M314 430 L438 224" stroke="#211a16" stroke-width="22" stroke-linecap="round"/>
+      <path d="M314 430 L438 224" stroke="#4e1f1a" stroke-width="16" stroke-linecap="round"/>
+      <path d="M438 224 L466 178" stroke="url(#blade)" stroke-width="12" stroke-linecap="round"/>
+      <path d="M438 224 L466 178" stroke="#fff8e9" stroke-width="3" opacity="0.65" stroke-linecap="round"/>
+      <circle cx="440" cy="222" r="16" fill="#d7ae62"/>
+      <circle cx="440" cy="222" r="10" fill="#f0d18b"/>
+      <path d="M438 214 C448 196 464 190 480 194" fill="none" stroke="#b3352d" stroke-width="7" stroke-linecap="round"/>
+      <path d="M480 194 C492 202 490 220 478 226" fill="none" stroke="#b3352d" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- robe -->
+    <path d="M140 512 C154 422 182 352 232 314 L280 314 C332 356 360 430 370 512Z" fill="url(#robe)"/>
+    <path d="M194 512 C202 436 216 388 242 346 L270 346 C296 390 310 442 318 512Z" fill="url(#inner)"/>
+    <path d="M242 346 L256 388 L270 346" fill="none" stroke="#5f1f1b" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M164 512 C178 426 204 356 242 318" fill="none" stroke="#c06c54" stroke-width="12" opacity="0.5"/>
+    <path d="M348 512 C334 428 310 360 272 320" fill="none" stroke="#421210" stroke-width="13" opacity="0.72"/>
+    <path d="M140 512 C154 430 176 382 204 346" fill="none" stroke="#3b1210" stroke-width="2" opacity="0.55"/>
+    <path d="M370 512 C358 432 336 384 308 350" fill="none" stroke="#3b1210" stroke-width="2" opacity="0.55"/>
+    <path d="M196 326 C214 334 232 344 244 360 M318 326 C298 336 280 346 268 362" fill="none" stroke="#e5c88f" stroke-width="4" opacity="0.55"/>
+    <path d="M230 294 L282 294 L298 324 L256 350 L214 324Z" fill="url(#inner)"/>
+    <path d="M234 280 L278 280 L278 308 L256 296 L234 308Z" fill="#d8c19c"/>
+    <path d="M242 276 L242 310 C242 326 249 334 256 340 C263 334 270 326 270 310 L270 276Z" fill="url(#skin)"/>
+
+    <!-- head, broad jaw -->
+    <path d="M196 196 C194 152 220 118 256 118 C292 118 318 152 316 196 L312 232 C308 272 286 296 256 296 C226 296 204 272 200 232Z" fill="url(#skin)"/>
+    <ellipse cx="192" cy="222" rx="12" ry="21" fill="#cc986f"/>
+    <ellipse cx="320" cy="222" rx="12" ry="21" fill="#c48d64"/>
+    <!-- wind-swept hair -->
+    <path d="M190 202 C188 138 218 104 256 104 C296 104 324 140 322 202 C306 174 286 160 256 160 C226 160 206 174 190 202Z" fill="url(#hair)"/>
+    <path d="M186 196 C166 184 154 180 138 184 C154 196 164 208 168 224Z" fill="#1d1a1b"/>
+    <path d="M326 196 C346 184 358 180 374 184 C358 196 348 208 344 224Z" fill="#1d1a1b"/>
+    <path d="M214 154 C224 140 238 132 250 132 C242 142 238 154 238 168Z" fill="#494343" opacity="0.65"/>
+    <path d="M300 154 C290 140 276 132 264 132 C272 142 276 154 276 168Z" fill="#494343" opacity="0.65"/>
+    <!-- topknot and red ribbon -->
+    <path d="M236 116 C246 102 268 102 278 116 C272 126 264 130 256 124 C248 130 240 126 236 116Z" fill="#1c191a"/>
+    <ellipse cx="256" cy="103" rx="24" ry="15" fill="#201c1d"/>
+    <rect x="249" y="84" width="14" height="26" rx="7" fill="#d7ae62"/>
+    <path d="M228 82 L284 82" stroke="#efcf8c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M286 92 C302 88 320 92 332 104 C316 102 304 108 296 118Z" fill="#a42b25"/>
+    <path d="M286 102 C300 102 314 110 322 124 C308 116 296 116 286 120Z" fill="#7d1d1a"/>
+
+    <!-- thick scowling brows, fierce eyes -->
+    <path d="M204 186 C218 188 234 195 248 204" fill="none" stroke="#1a1413" stroke-width="10" stroke-linecap="round"/>
+    <path d="M264 204 C278 195 294 188 308 186" fill="none" stroke="#1a1413" stroke-width="10" stroke-linecap="round"/>
+    <path d="M214 207 C226 202 240 203 250 209" fill="none" stroke="#3d2419" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M262 209 C272 203 286 202 298 207" fill="none" stroke="#3d2419" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="235" cy="212" r="3.8" fill="#1d120c"/>
+    <circle cx="277" cy="212" r="3.8" fill="#1d120c"/>
+    <path d="M226 220 C232 225 240 226 246 223" fill="none" stroke="#b78561" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <path d="M286 220 C280 225 272 226 266 223" fill="none" stroke="#b78561" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <path d="M256 206 L250 236 C253 242 260 242 262 236" fill="none" stroke="#a36e4d" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- open, forceful mouth -->
+    <path d="M232 252 C242 246 270 246 280 252 C278 270 268 282 256 282 C244 282 234 270 232 252Z" fill="#2a1512"/>
+    <path d="M242 254 C250 251 262 251 270 254 L268 261 C260 258 252 258 244 261Z" fill="#fff4df" opacity="0.88"/>
+    <path d="M244 271 C250 267 262 267 268 271 C262 278 250 278 244 271Z" fill="#a64235"/>
+    <!-- short beard along jaw -->
+    <path d="M202 246 C202 270 214 286 232 296 C240 300 248 302 256 302 C264 302 272 300 280 296 C298 286 310 270 310 246 C300 262 290 270 280 274 C272 280 264 284 256 286 C248 284 240 280 232 274 C222 270 212 262 202 246Z" fill="url(#hair)"/>
+    <path d="M222 274 C234 288 246 296 256 300 C266 296 278 288 290 274" fill="none" stroke="#3b3333" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+    <path d="M236 292 C244 302 250 312 256 326 C262 312 268 302 276 292 C266 298 246 298 236 292Z" fill="#1a1717"/>
+
+    <rect width="512" height="512" filter="url(#grain)" opacity="0.5"/>
+    <circle cx="256" cy="256" r="246" fill="none" stroke="#d6bd83" stroke-width="3" opacity="0.85"/>
+    <circle cx="256" cy="256" r="238" fill="none" stroke="#0b1116" stroke-width="4" opacity="0.5"/>
+  </g>
+</svg>
