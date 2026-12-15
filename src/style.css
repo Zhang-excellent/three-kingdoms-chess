@@ -31,3 +31,31 @@ dialog{border:1px solid #ddcfb8;border-radius:15px;background:#fffdf7;color:#453
 @media(max-width:720px){.public-player-entry{grid-template-columns:1fr;gap:6px}.public-player-entry>span{padding-left:2px}.chess-club-table{grid-template-columns:62px minmax(110px,1fr) 62px 62px;gap:4px;padding:6px}.club-seat{align-items:center;gap:4px;padding:5px;text-align:center;flex-direction:column}.club-seat-mark{width:27px;height:27px;font-size:15px}.club-seat strong{font-size:10px}.club-seat small{max-width:52px;font-size:7px}.club-table-center{padding:6px 4px}.club-table-center>strong{font-size:15px;letter-spacing:1px}.club-table-center>small{font-size:8px}.club-table-actions{gap:3px}.club-table-actions button{padding:4px 6px;font-size:8px}}
 @media(max-width:900px){.home-hero{grid-template-columns:1fr;min-height:0;padding:32px}.home-hero-board{width:min(100%,280px);order:-1}.home-factions,.home-actions{grid-template-columns:1fr}.public-room-list{grid-template-columns:1fr}.lobby-entry-grid{grid-template-columns:1fr}.home-page{padding-top:18px}}
 @media(max-width:720px){.home-hero{padding:24px 18px;border-radius:15px}.home-hero h1{font-size:44px;letter-spacing:5px;margin:10px 0 14px}.home-lead{font-size:15px;line-height:1.9}.home-primary-actions{display:grid;grid-template-columns:1fr;margin-top:24px}.home-main-action,.home-secondary-action{width:100%;justify-content:center;text-align:center}.home-hero-board{width:210px}.home-board-piece{width:42px;height:42px;font-size:21px}.home-faction-card{padding:15px}.home-action-card{min-height:150px;padding:18px}.home-secondary-row{gap:18px;flex-wrap:wrap}.home-about{padding:22px 12px}.lobby-page{padding:18px 0 36px}.lobby-page-nav{align-items:flex-start;gap:12px;flex-wrap:wrap}.lobby-page-heading h1{font-size:29px}.lobby-entry-card{padding:18px}.public-room-card{padding:15px}.public-room-main{gap:7px}.public-room-actions{display:grid;grid-template-columns:1fr 1fr}.lobby-current-room{align-items:stretch;flex-direction:column}.lobby-current-room button{width:100%}.lobby-join-actions{grid-template-columns:1fr 1fr}.site-header{flex-wrap:wrap;gap:8px;padding-bottom:8px}.header-actions{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch;gap:3px 5px}.header-actions .plain-button{width:100%;min-width:0;padding:7px 3px;text-align:center}.account-button{max-width:none;width:100%}.brand-button strong{font-size:21px}.brand-button small{font-size:7px}.plain-button{min-height:32px}.entry-actions{grid-template-columns:1fr}}
+
+/* Align the variant lobbies without constraining their in-game boards. */
+.app-shell main:has(> .variant-tables){
+  width:min(924px,100%);margin:0 auto;padding:28px 6px 50px;overflow:visible;
+}
+.app-shell main:has(> .variant-tables) > :is(nav,div[class$="-page-nav"]){
+  margin-bottom:19px;padding:0;border:0;
+}
+.app-shell main:has(> .variant-tables) > header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 23px;padding:0;border:0;
+}
+.app-shell main:has(> .variant-tables) > header h1{
+  margin:0;font:700 37px/1.2 "Songti SC",SimSun,serif;letter-spacing:4px;color:#382e25;
+}
+.variant-tables{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+button:focus-visible{outline:2px solid #966130;outline-offset:3px}
+@media(min-width:901px){
+  .app-shell .site-header{height:90px}
+  .app-shell .header-actions .plain-button{font-size:14px}
+}
+@media(max-width:720px){
+  .app-shell main:has(> .variant-tables){padding:16px 0 36px}
+  .app-shell main:has(> .variant-tables) > header{display:block;margin:0 0 16px}
+  .app-shell main:has(> .variant-tables) > header h1{font-size:30px}
+  .app-shell main:has(> .variant-tables) > :is(nav,div[class$="-page-nav"]){margin-bottom:15px}
+  .variant-tables{gap:12px}
+  .app-shell .header-actions .plain-button{font-size:12px;min-height:34px}
+}

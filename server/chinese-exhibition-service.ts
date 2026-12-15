@@ -183,7 +183,7 @@ export class ChineseExhibitionService {
     this.error = null;
     this.version++;
     this.onChanged(this);
-    void this.engine.bestMove({ initialFen, moves, randomize }, tier).then(async bestMove => {
+    void this.engine.bestMove({ initialFen, moves, randomize, exhibition: true }, tier).then(async bestMove => {
       if (generation !== this.generation || this.phase !== 'playing' || this.game !== game) return;
       if (!bestMove) {
         this.finishByGame();

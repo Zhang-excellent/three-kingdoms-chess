@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { io, type Socket } from 'socket.io-client';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useVariantTables } from '../useVariantTables.ts';
 import BeastChessBoard from './BeastChessBoard.vue';
 import OtherGameTable from './OtherGameTable.vue';
 import {
@@ -18,19 +18,16 @@ import {
   newBeastGame,
 } from '../beast-chess.ts';
 import type {
-  BeastAck,
   BeastGame,
   BeastMoveIntent,
   BeastPiece,
   BeastPlayerView,
   BeastPoint,
-  BeastReceipt,
   BeastSeatSide,
   BeastSide,
   BeastState,
 } from '../beast-chess.ts';
-import { backendAssetUrl, socketIoConfig } from '../network-config.ts';
-import { appRouteUrl } from '../navigation.ts';
+import { backendAssetUrl } from '../network-config.ts';
 import { BeastMoveSoundTracker, GameAudio, loadAudioSettings } from '../audio.ts';
 import type { AudioSettings } from '../audio.ts';
 
@@ -90,24 +87,7 @@ const BEAST_RULE_PAGES: BeastRulePage[] = [
   },
 ];
 
-interface SavedSession {
-  reconnectToken: string;
-  playerId: string;
-}
-
-function loadSession(): SavedSession | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(BEAST_CHESS_SESSION_KEY) || 'null') as Partial<SavedSession> | null;
-    return value && typeof value.reconnectToken === 'string' && typeof value.playerId === 'string'
-      ? value as SavedSession : null;
-  } catch { return null; }
-}
-
-const session = shallowRef<SavedSession | null>(loadSession());
-const state = shallowRef<BeastState | null>(null);
-const inspected = shallowRef<BeastState | null>(null);
-const connection = ref<'offline' | 'connecting' | 'online'>('offline');
-const busy = ref(false), error = ref(''), notice = ref('');
+const notice = ref('');
 const guestName = ref(''), pendingSide = ref<BeastSeatSide | null>(null);
 const selectedId = ref<string | null>(null);
 const inviteVisible = ref(false), inviteText = ref('');
@@ -116,16 +96,15 @@ const seatDialog = ref<HTMLDialogElement | null>(null);
 const rulesDialog = ref<HTMLDialogElement | null>(null);
 const rulePage = ref(0);
 const currentRule = computed(() => BEAST_RULE_PAGES[rulePage.value] ?? BEAST_RULE_PAGES[0]!);
-const watching = ref(false);
 const gameAudio = new GameAudio();
 const moveSoundTracker = new BeastMoveSoundTracker();
-let socket: Socket | null = null;
-let resumeAttempt = 0;
+const {
+  tableIds, tableStates, table, invitedTable, session, roomState, connection, showTableView, busy, error,
+  selectTable, canSeat, join, emitAck, acceptState, reconnect, openSpectator, returnToTable, leaveForNavigation, inviteUrl,
+} = useVariantTables<BeastState>('beast', BEAST_CHESS_GAME_ID, BEAST_CHESS_SESSION_KEY, () => moveSoundTracker.suspend());
 
-const roomState = computed(() => state.value ?? inspected.value);
-const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<BeastGame>(() => roomState.value?.game ?? initialGame);
-const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
+const myPlayer = computed(() => roomState.value?.players.find(player => player.id === roomState.value?.selfId) ?? null);
 const mySeat = computed(() => myPlayer.value?.side ?? null);
 const myGameSide = computed<BeastSide | null>(() => mySeat.value ? beastSeatToGameSide(mySeat.value) : null);
 const isMyTurn = computed(() => game.value.status === 'playing'
@@ -214,11 +193,6 @@ function playerState(side: BeastSeatSide): string {
   return game.value.turn === beastSeatToGameSide(side) ? '行棋中' : '对局中';
 }
 
-function canSeat(side: BeastSeatSide): boolean {
-  return !session.value && roomState.value?.phase === 'lobby'
-    && roomState.value.players.length < 2 && !seatPlayer(side);
-}
-
 function capturedText(pieces: BeastPiece[]): string {
   return pieces.length ? pieces.map(piece => BEAST_KIND_NAMES[piece.kind]).join('、') : '无';
 }
@@ -227,105 +201,8 @@ function coordinate(point: BeastPoint): string {
   return beastCoordinate(point);
 }
 
-function saveSession(receipt: BeastReceipt): boolean {
-  if (!receipt || receipt.gameId !== BEAST_CHESS_GAME_ID || receipt.playerId !== receipt.state.selfId) return false;
-  session.value = { reconnectToken: receipt.reconnectToken, playerId: receipt.playerId };
-  localStorage.setItem(BEAST_CHESS_SESSION_KEY, JSON.stringify(session.value));
-  state.value = receipt.state;
-  inspected.value = receipt.state;
-  selectedId.value = null;
-  return true;
-}
-
-function clearSession() {
-  resumeAttempt++;
-  session.value = null;
-  state.value = null;
-  selectedId.value = null;
-  localStorage.removeItem(BEAST_CHESS_SESSION_KEY);
-}
-
-function acceptState(next: BeastState) {
-  if (!next || next.gameId !== BEAST_CHESS_GAME_ID) return;
-  if (session.value && next.selfId === session.value.playerId) {
-    if (state.value && next.version < state.value.version) return;
-    state.value = next;
-    inspected.value = next;
-    return;
-  }
-  if (!session.value && next.selfId === null) inspected.value = next;
-}
-
-function emitAck<T>(event: string, payload: unknown, timeoutMs = 6000): Promise<BeastAck<T>> {
-  return new Promise(resolve => {
-    if (!socket?.connected) {
-      resolve({ ok: false, code: 'OFFLINE', error: '尚未连接服务器，请稍后重试。' });
-      return;
-    }
-    socket.timeout(timeoutMs).emit(event, payload, (timeout: Error | null, ack: BeastAck<T>) => {
-      resolve(timeout ? { ok: false, code: 'TIMEOUT', error: '服务器响应超时，请稍后重试。' } : ack);
-    });
-  });
-}
-
-async function ensureConnected(): Promise<boolean> {
-  openSocket();
-  if (socket?.connected) return true;
-  return new Promise(resolve => {
-    const timer = window.setTimeout(() => resolve(false), 6000);
-    socket?.once('connect', () => { window.clearTimeout(timer); resolve(true); });
-    socket?.once('connect_error', () => { window.clearTimeout(timer); resolve(false); });
-  });
-}
-
-async function recover() {
-  const attempt = ++resumeAttempt;
-  if (session.value) {
-    const saved = session.value;
-    const ack = await emitAck<BeastReceipt>('beast:resume', { reconnectToken: saved.reconnectToken });
-    if (attempt !== resumeAttempt || session.value?.reconnectToken !== saved.reconnectToken) return;
-    if (ack.ok) saveSession(ack.data);
-    else if (ack.code === 'SESSION_NOT_FOUND') {
-      clearSession();
-      const watched = await emitAck<BeastState>('beast:watch', {});
-      if (watched.ok) inspected.value = watched.data;
-    } else error.value = ack.error;
-    return;
-  }
-  const ack = await emitAck<BeastState>('beast:watch', {});
-  if (attempt !== resumeAttempt) return;
-  if (ack.ok) inspected.value = ack.data;
-  else error.value = ack.error;
-}
-
-function openSocket() {
-  if (socket) {
-    if (!socket.connected) socket.connect();
-    return;
-  }
-  connection.value = 'connecting';
-  const config = socketIoConfig();
-  const options = { ...config.options, autoConnect: false, reconnection: true, forceNew: true };
-  socket = config.origin ? io(config.origin, options) : io(options);
-  socket.on('connect', () => { connection.value = 'online'; void recover(); });
-  socket.on('disconnect', () => {
-    connection.value = 'offline';
-    moveSoundTracker.suspend();
-  });
-  socket.on('connect_error', () => {
-    connection.value = 'offline';
-    moveSoundTracker.suspend();
-  });
-  socket.on('beast:state', acceptState);
-  socket.on('beast:session-replaced', () => {
-    clearSession();
-    error.value = '席位已在另一页面恢复，本页已停止联机。';
-  });
-  socket.connect();
-}
-
-function openSeat(side: BeastSeatSide) {
-  if (busy.value || !canSeat(side)) return;
+function openSeat(side: BeastSeatSide, id: 1 | 2 = table.value) {
+  if (!selectTable(id) || !canSeat(side)) return;
   gameAudio.primeEffects(beastAudioSettings.value);
   if (props.accountName) {
     void joinSeat(side, '');
@@ -348,24 +225,11 @@ function confirmGuestSeat() {
 }
 
 async function joinSeat(side: BeastSeatSide, nickname: string) {
-  if (busy.value || !canSeat(side)) return;
   error.value = '';
   notice.value = '';
-  if (!await ensureConnected()) {
-    error.value = '暂时无法连接服务器，请稍后重试。';
-    return;
-  }
-  busy.value = true;
-  try {
-    const ack = await emitAck<BeastReceipt>('beast:join', { nickname, side });
-    if (!ack.ok) error.value = ack.error;
-    else if (!saveSession(ack.data)) error.value = '服务器返回的席位信息不完整。';
-    else {
-      seatDialog.value?.close();
-      pendingSide.value = null;
-    }
-  } finally {
-    busy.value = false;
+  if (await join(side, nickname)) {
+    seatDialog.value?.close();
+    pendingSide.value = null;
   }
 }
 
@@ -389,7 +253,7 @@ async function move(pieceId: string, to: BeastPoint) {
   if (!session.value || busy.value || game.value.status !== 'playing') return;
   const intent: BeastMoveIntent = {
     requestId: `beast-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`,
-    version: state.value?.version ?? 0,
+    version: roomState.value?.version ?? 0,
     pieceId,
     to,
   };
@@ -488,40 +352,9 @@ async function respondDraw(accept: boolean) {
   }
 }
 
-function openSpectator() {
-  if (!roomState.value || roomState.value.phase === 'lobby') return;
-  watching.value = true;
-  selectedId.value = null;
-}
-
-async function returnToTable(): Promise<void> {
-  if (!session.value) await emitAck('beast:unwatch', {});
-  watching.value = false;
-}
-
-async function leaveRoom(): Promise<void> {
+async function leaveRoom() {
   leaveDialog.value?.close();
-  const saved = session.value;
-  if (!saved) return;
-  busy.value = true;
-  try {
-    if (connection.value === 'online')
-      await emitAck('beast:leave', { reconnectToken: saved.reconnectToken }, 3500);
-  } finally {
-    busy.value = false;
-    clearSession();
-    watching.value = false;
-    const watched = await emitAck<BeastState>('beast:watch', {});
-    if (watched.ok) inspected.value = watched.data;
-  }
-}
-
-async function leaveForNavigation(): Promise<void> {
-  const saved = session.value;
-  if (!saved) return;
-  if (connection.value === 'online')
-    await emitAck('beast:leave', { reconnectToken: saved.reconnectToken }, 3500);
-  clearSession();
+  await returnToTable();
 }
 
 function requestLeave() {
@@ -548,7 +381,7 @@ function nextRule() {
 }
 
 async function copyInvite() {
-  inviteText.value = appRouteUrl(location.href, 'beast');
+  inviteText.value = inviteUrl();
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(inviteText.value);
@@ -580,19 +413,20 @@ watch([() => props.accountName, () => props.accountAvatar], ([name], [previousNa
   if (name || props.accountAvatar !== previousAvatar) {
     guestName.value = '';
     if (name !== previousName || props.accountAvatar !== previousAvatar) {
-      socket?.disconnect();
-      socket?.connect();
+      reconnect();
     }
   }
 });
 
-onMounted(openSocket);
-onBeforeUnmount(() => {
-  socket?.removeAllListeners();
-  socket?.disconnect();
-  socket = null;
-  gameAudio.dispose();
+watch(showTableView, visible => {
+  if (!visible) return;
+  selectedId.value = null;
+  inviteVisible.value = false;
+  inviteText.value = '';
+  notice.value = '';
 });
+
+onBeforeUnmount(() => gameAudio.dispose());
 
 defineExpose({ leaveForNavigation, openSeat });
 </script>
@@ -605,7 +439,7 @@ defineExpose({ leaveForNavigation, openSeat });
     </nav>
 
     <header class="beast-heading">
-      <div><h1>斗兽棋</h1></div>
+      <div><h1>斗兽棋<template v-if="!showTableView"> · {{ table }} 号桌</template></h1></div>
     </header>
 
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">
@@ -614,10 +448,13 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="斗兽棋" eyebrow=""
-      :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []"
-      :busy="busy || !roomState" :side-names="{ red: '下方', black: '上方' }"
-      minimal @seat="openSeat" @watch="openSpectator" />
+    <div v-if="showTableView" class="variant-tables">
+      <OtherGameTable v-for="id in tableIds" :key="id" :table-id="id" title="斗兽棋"
+        :class="{ 'invited-table': invitedTable === id }"
+        :phase="tableStates[id - 1]?.phase ?? 'lobby'" :players="tableStates[id - 1]?.players ?? []"
+        :busy="busy || connection !== 'online' || !tableStates[id - 1]" :side-names="{ red: '下方', black: '上方' }"
+        @seat="side => openSeat(side, id)" @watch="openSpectator(id)" />
+    </div>
 
     <template v-else>
       <article class="beast-table-seat upper" :class="[topSeat, { ready: topPlayer?.ready, active: roomState?.phase === 'playing' && game.turn === beastSeatToGameSide(topSeat) }]">
@@ -716,7 +553,7 @@ defineExpose({ leaveForNavigation, openSeat });
 
     <dialog ref="seatDialog" class="beast-seat-dialog" @cancel.prevent="seatDialog?.close()">
       <form @submit.prevent="confirmGuestSeat">
-        <div class="dialog-heading"><h2>入座 {{ pendingSide ? seatLabel(pendingSide) : '' }}</h2><button class="dialog-close" type="button" aria-label="关闭" @click="seatDialog?.close()">×</button></div>
+        <div class="dialog-heading"><h2>{{ table }} 号桌 · 入座 {{ pendingSide ? seatLabel(pendingSide) : '' }}</h2><button class="dialog-close" type="button" aria-label="关闭" @click="seatDialog?.close()">×</button></div>
         <label>昵称：<input v-model="guestName" maxlength="16" autocomplete="nickname" aria-label="座位昵称"></label>
         <p v-if="error" class="connection-note error" role="alert">{{ error }}</p>
         <div class="dialog-actions"><button class="tool-button" type="button" @click="seatDialog?.close()">取消</button><button class="primary-button" type="submit" :disabled="busy || connection !== 'online'">入座</button></div>

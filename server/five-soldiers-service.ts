@@ -121,6 +121,10 @@ export class FiveSoldiersService {
     return { ok: true, changed: true, ack: { ok: true, data: this.receipt(player) } };
   }
 
+  tableSummary(): FiveState {
+    return this.state(null, false);
+  }
+
   inspect(): FiveAck<FiveState> {
     return { ok: true, data: this.state(null) };
   }
@@ -283,12 +287,12 @@ export class FiveSoldiersService {
 
   disconnect(socketId: string): boolean {
     this.observers.delete(socketId);
+    this.socketAccounts.delete(socketId);
+    this.socketAvatars.delete(socketId);
     const playerId = this.socketPlayers.get(socketId);
     if (!playerId) return false;
     const player = this.players.find(item => item.id === playerId);
     this.socketPlayers.delete(socketId);
-    this.socketAccounts.delete(socketId);
-    this.socketAvatars.delete(socketId);
     if (!player || player.socketId !== socketId) return false;
     player.socketId = null;
     player.online = false;
@@ -363,7 +367,7 @@ export class FiveSoldiersService {
     };
   }
 
-  private state(self: FivePlayer | null): FiveState {
+  private state(self: FivePlayer | null, includeGame = true): FiveState {
     const players: FivePlayerView[] = this.players.map(player => ({
       id: player.id,
       nickname: player.nickname,
@@ -380,7 +384,7 @@ export class FiveSoldiersService {
       version: this.version,
       round: this.round,
       players,
-      game: this.game ? structuredClone(this.game) : null,
+      game: includeGame && this.game ? structuredClone(this.game) : null,
       drawOfferBy: this.drawOfferBy,
       selfId: self?.id ?? null,
     };

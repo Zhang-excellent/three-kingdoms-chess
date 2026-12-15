@@ -137,6 +137,10 @@ export class MistChessService {
     return { ok: true, changed: true, ack: { ok: true, data: this.receipt(player) } };
   }
 
+  tableSummary(): MistState {
+    return this.state(null);
+  }
+
   inspect(socketId?: string): MistAck<MistState> {
     if (socketId && !this.socketPlayers.has(socketId) && !this.observers.has(socketId))
       this.lobbyWatchers.add(socketId);
@@ -326,12 +330,12 @@ export class MistChessService {
   disconnect(socketId: string): boolean {
     this.lobbyWatchers.delete(socketId);
     this.observers.delete(socketId);
+    this.socketAccounts.delete(socketId);
+    this.socketAvatars.delete(socketId);
     const playerId = this.socketPlayers.get(socketId);
     if (!playerId) return false;
     const player = this.players.find(item => item.id === playerId);
     this.socketPlayers.delete(socketId);
-    this.socketAccounts.delete(socketId);
-    this.socketAvatars.delete(socketId);
     if (!player || player.socketId !== socketId) return false;
     player.socketId = null;
     player.online = false;

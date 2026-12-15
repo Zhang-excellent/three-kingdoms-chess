@@ -124,6 +124,7 @@ test('training opponent can be selected and renders its own name and avatar', as
   await wrapper.get('.opponent-seat').trigger('click');
   await waitUntil(() => (wrapper.get('.engine-seat-dialog').element as HTMLDialogElement).open, 'engine dialog did not open');
   assert.equal(wrapper.findAll('.engine-choice').length, 4);
+  assert.match(wrapper.get('.engine-choice[data-tier="master"]').text(), /黄药师.*5 秒/);
   await wrapper.get('.engine-choice[data-tier="training"]').trigger('click');
   await waitUntil(() => wrapper.get('.opponent-seat').text().includes('长春子-丘处机'), 'training engine seat did not render');
   assert.equal(wrapper.get('.opponent-seat .chinese-seat-avatar img').attributes('src'), 'images/qiuchuji.png');

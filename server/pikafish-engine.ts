@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { ChineseEngineEvaluation, ChineseEngineTier } from '../src/chinese-chess.ts';
 
 export type PikafishErrorCode = 'UNAVAILABLE' | 'BUSY' | 'TIMEOUT' | 'PROTOCOL' | 'CANCELLED';
@@ -19,6 +19,7 @@ export interface ChineseEngineRequest {
   initialFen: string;
   moves: string[];
   randomize?: boolean;
+  exhibition?: boolean;
 }
 
 interface TrainingCandidate {
@@ -42,6 +43,7 @@ export interface PikafishConfig {
   threads: number;
   hashMb: number;
   moveTimeMs: number;
+  masterMoveTimeMs: number;
   trainingDepth: number;
   trainingMultiPv: number;
   trainingMaxLossCp: number;
@@ -76,6 +78,7 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     threads: boundedInteger(env.PIKAFISH_THREADS, 1, 1, 4),
     hashMb: boundedInteger(env.PIKAFISH_HASH_MB, 64, 16, 1024),
     moveTimeMs: boundedInteger(env.PIKAFISH_MOVE_TIME_MS, 800, 100, 10_000),
+    masterMoveTimeMs: boundedInteger(env.PIKAFISH_MASTER_MOVE_TIME_MS, 5_000, 100, 10_000),
     trainingDepth: boundedInteger(env.PIKAFISH_TRAINING_DEPTH, 12, 1, 30),
     trainingMultiPv: boundedInteger(env.PIKAFISH_TRAINING_MULTIPV, 3, 1, 5),
     trainingMaxLossCp: boundedInteger(env.PIKAFISH_TRAINING_MAX_LOSS_CP, 50, 0, 300),
@@ -196,6 +199,11 @@ export class PikafishEngineClient implements ChineseEngineClient {
     const child = this.child;
     if (!child) throw new PikafishError('UNAVAILABLE', 'Pikafish process is not running.');
     const randomTier = tier !== 'master';
+    // Only human games use the longer search. Existing installations pin the
+    // exhibition and evaluation budget to 800 ms in the systemd environment.
+    const moveTimeMs = request.exhibition ? this.config.moveTimeMs : this.config.masterMoveTimeMs;
+    const timeoutMs = randomTier ? this.config.searchTimeoutMs
+      : Math.max(this.config.searchTimeoutMs, moveTimeMs + 3_000);
     const noviceOpening = tier === 'novice' && request.moves.length < this.config.noviceOpeningPlies;
     const useBeginner = tier === 'beginner' || noviceOpening;
     const depth = useBeginner ? this.config.beginnerDepth
@@ -208,11 +216,11 @@ export class PikafishEngineClient implements ChineseEngineClient {
       this.writeLine(`setoption name MultiPV value ${randomTier ? multiPv : 1}`);
     this.writeLine(randomTier
       ? `go depth ${depth}`
-      : `go movetime ${this.config.moveTimeMs}`);
+      : `go movetime ${moveTimeMs}`);
     try {
       const line = await this.waitFor(
         value => value.startsWith('bestmove '),
-        this.config.searchTimeoutMs,
+        timeoutMs,
         'Pikafish search timed out.',
       );
       const bestMove = line.trim().split(/\s+/)[1] ?? '(none)';
@@ -324,7 +332,11 @@ export class PikafishEngineClient implements ChineseEngineClient {
     if (this.config.evalFile) {
       if (!this.options.has('evalfile'))
         throw new PikafishError('PROTOCOL', 'Pikafish did not advertise the EvalFile option.');
-      this.writeLine(`setoption name EvalFile value ${this.config.evalFile}`);
+      // Older Windows engines cannot decode a non-ASCII absolute path from
+      // UCI. The child already runs in the executable's directory.
+      const evalFile = process.platform === 'win32' && dirname(this.config.evalFile) === dirname(this.config.executablePath)
+        ? basename(this.config.evalFile) : this.config.evalFile;
+      this.writeLine(`setoption name EvalFile value ${evalFile}`);
     }
     await this.waitFor(line => line === 'readyok', this.config.startupTimeoutMs, 'Pikafish isready timed out.',
       () => this.writeLine('isready'));

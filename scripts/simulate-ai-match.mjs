@@ -34,6 +34,7 @@ async function playGame(gameNumber) {
       initialFen,
       moves: chineseUciHistory(game),
       randomize,
+      exhibition: true,
     }, tier);
     if (!best) throw new Error(`No engine move at ply ${game.history.length}`);
     const parsed = parseUciBestMove(best);

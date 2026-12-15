@@ -8,6 +8,7 @@ class LoopEngine implements ChineseEngineClient {
   readonly configured = true;
   private readonly moves = ['b0c2', 'b9c7', 'c2b0', 'c7b9'];
   async bestMove(request: ChineseEngineRequest, _tier?: ChineseEngineTier): Promise<string | null> {
+    assert.equal(request.exhibition, true);
     return this.moves[request.moves.length % this.moves.length] ?? null;
   }
   async evaluate(_request: ChineseEngineRequest): Promise<ChineseEngineEvaluation> {

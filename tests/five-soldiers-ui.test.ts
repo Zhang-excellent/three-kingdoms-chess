@@ -17,7 +17,7 @@ const { default: FiveSoldiersPage } = await import(fiveSoldiersComponent);
 
 after(async () => {
   GlobalRegistrator.unregister();
-  server.five.dispose();
+  for (const table of server.fiveTables) table.dispose();
   await new Promise<void>(resolve => server.io.close(() => resolve()));
   server.authService.close();
 });
@@ -31,7 +31,7 @@ const waitUntil = async (condition: () => boolean, message: string, timeoutMs = 
   throw new Error(`${message}\n${document.body.textContent ?? ''}`);
 };
 
-test('other games page contains four independent game selectors', async t => {
+test('other games page contains five independent game selectors', async t => {
   const wrapper = mount(OtherGamesPage, { attachTo: document.body });
   t.after(() => wrapper.unmount());
   assert.equal(wrapper.findAll('button.variant-entry').length, 5);
@@ -47,8 +47,7 @@ async function enterGuestSeat(
     () => !(wrapper.get(seatSelector).element as HTMLButtonElement).disabled,
     `${seatSelector} did not become available`,
   );
-  const side = seatSelector.endsWith('.red') ? 'red' : 'black';
-  (wrapper.vm as unknown as { openSeat: (side: 'red' | 'black') => void }).openSeat(side);
+  await wrapper.get(seatSelector).trigger('click');
   const dialog = wrapper.get('.five-seat-dialog').element as HTMLDialogElement;
   await waitUntil(() => dialog.open, 'Five Soldiers seat dialog did not open');
   await wrapper.get('.five-seat-dialog input').setValue(nickname);
@@ -57,13 +56,13 @@ async function enterGuestSeat(
     && wrapper.text().includes(nickname), `${nickname} did not enter the board`);
 }
 
-test('Five Soldiers opens as one table, seats by avatar, starts after both ready, and stays read-only for visitors', async t => {
+test('Five Soldiers opens on two tables, seats by avatar, starts after both ready, and stays read-only for visitors', async t => {
   localStorage.removeItem(FIVE_SOLDIERS_SESSION_KEY);
   const red = mount(FiveSoldiersPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => red.unmount());
-  assert.equal(red.findAll('.game-table-seat').length, 2);
+  assert.equal(red.findAll('.game-table-seat').length, 4);
   assert.equal(red.findAll('.five-piece').length, 0);
-  assert.match(red.get('.game-table-center').text(), /五兵联盟/);
+  assert.deepEqual(red.findAll('.table-number').map(node => node.text()), ['1 号桌', '2 号桌']);
 
   await waitUntil(() => red.get('.five-page').attributes('data-connection') === 'online', `red did not connect: ${red.text()}`);
   await waitUntil(() => !(red.get('.game-table-seat.red').element as HTMLButtonElement).disabled, 'red table seat did not become available');
@@ -80,7 +79,7 @@ test('Five Soldiers opens as one table, seats by avatar, starts after both ready
   localStorage.removeItem(FIVE_SOLDIERS_SESSION_KEY);
   const black = mount(FiveSoldiersPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => black.unmount());
-  assert.equal(black.findAll('.game-table-seat').length, 2);
+  assert.equal(black.findAll('.game-table-seat').length, 4);
   assert.equal(black.findAll('.five-piece').length, 0);
   await waitUntil(() => black.get('.five-page').attributes('data-connection') === 'online', `black did not connect: ${black.text()}`);
   await waitUntil(() => black.get('.game-table-seat.red').attributes('aria-label')?.includes('五兵红游客') === true,
@@ -131,4 +130,34 @@ test('Five Soldiers opens as one table, seats by avatar, starts after both ready
   await (black.vm as unknown as LeaveForNavigation).leaveForNavigation();
   await (red.vm as unknown as LeaveForNavigation).leaveForNavigation();
   assert.equal(localStorage.getItem(FIVE_SOLDIERS_SESSION_KEY), null);
+});
+
+test('FiveSoldiers table 2 restores its seat without overwriting table 1', async t => {
+  const firstKey = FIVE_SOLDIERS_SESSION_KEY;
+  const secondKey = firstKey + ':table2';
+  localStorage.removeItem(firstKey);
+  localStorage.removeItem(secondKey);
+  window.history.replaceState(null, '', origin + '/?table=2');
+  const options = { attachTo: document.body, props: { accountName: null } };
+  let page = mount(FiveSoldiersPage, options);
+  t.after(() => {
+    page.unmount();
+    localStorage.removeItem(secondKey);
+    window.history.replaceState(null, '', origin);
+  });
+  const seat = '[data-table-id="2"] .game-table-seat.red';
+  await waitUntil(() => !page.get(seat).element.hasAttribute('disabled'), 'table 2 not available');
+  assert.equal(page.get('.invited-table').attributes('data-table-id'), '2');
+  await page.get(seat).trigger('click');
+  await page.get('.five-seat-dialog input').setValue('二桌棋友');
+  await page.get('.five-seat-dialog form').trigger('submit');
+  await waitUntil(() => !!localStorage.getItem(secondKey) && page.find('.self-seat').exists(), 'table 2 did not join');
+  assert.equal(localStorage.getItem(firstKey), null);
+  const player = JSON.parse(localStorage.getItem(secondKey)!).playerId;
+  page.unmount();
+  page = mount(FiveSoldiersPage, options);
+  await waitUntil(() => page.find('.self-seat').exists() && page.get('.self-seat').text().includes('二桌棋友'), 'table 2 not restored');
+  assert.equal(JSON.parse(localStorage.getItem(secondKey)!).playerId, player);
+  await (page.vm as unknown as { leaveForNavigation(): Promise<void> }).leaveForNavigation();
+  assert.equal(localStorage.getItem(secondKey), null);
 });

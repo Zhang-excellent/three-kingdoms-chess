@@ -16,7 +16,7 @@ const { default: MistChessPage } = await import(componentPath);
 after(async () => {
   localStorage.clear();
   GlobalRegistrator.unregister();
-  server.mist.dispose();
+  for (const table of server.mistTables) table.dispose();
   await new Promise<void>(resolve => server.io.close(() => resolve()));
   server.authService.close();
 });
@@ -39,8 +39,7 @@ async function enterGuestSeat(
     () => !(wrapper.get(seatSelector).element as HTMLButtonElement).disabled,
     `${seatSelector} did not become available`,
   );
-  const side = seatSelector.endsWith('.red') ? 'red' : 'black';
-  (wrapper.vm as unknown as { openSeat: (side: 'red' | 'black') => void }).openSeat(side);
+  await wrapper.get(seatSelector).trigger('click');
   const dialog = wrapper.get('.mist-seat-dialog').element as HTMLDialogElement;
   await waitUntil(() => dialog.open, 'Mist chess seat dialog did not open');
   await wrapper.get('.mist-seat-dialog input').setValue(nickname);
@@ -53,7 +52,7 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   localStorage.removeItem(MIST_CHESS_SESSION_KEY);
   const red = mount(MistChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => red.unmount());
-  assert.equal(red.findAll('.game-table-seat').length, 2);
+  assert.equal(red.findAll('.game-table-seat').length, 4);
   assert.equal((red.get('.game-table-center').element as HTMLButtonElement).disabled, true);
   await waitUntil(() => red.get('.mist-page').attributes('data-connection') === 'online', `red did not connect: ${red.text()}`);
   await enterGuestSeat(red, '.game-table-seat.red', '迷雾红游客');
@@ -122,4 +121,34 @@ test('mist chess projects one side per player, hides opponent moves and opens an
   await (black.vm as unknown as LeaveForNavigation).leaveForNavigation();
   await (red.vm as unknown as LeaveForNavigation).leaveForNavigation();
   assert.equal(localStorage.getItem(MIST_CHESS_SESSION_KEY), null);
+});
+
+test('MistChess table 2 restores its seat without overwriting table 1', async t => {
+  const firstKey = MIST_CHESS_SESSION_KEY;
+  const secondKey = firstKey + ':table2';
+  localStorage.removeItem(firstKey);
+  localStorage.removeItem(secondKey);
+  window.history.replaceState(null, '', origin + '/?table=2');
+  const options = { attachTo: document.body, props: { accountName: null } };
+  let page = mount(MistChessPage, options);
+  t.after(() => {
+    page.unmount();
+    localStorage.removeItem(secondKey);
+    window.history.replaceState(null, '', origin);
+  });
+  const seat = '[data-table-id="2"] .game-table-seat.red';
+  await waitUntil(() => !page.get(seat).element.hasAttribute('disabled'), 'table 2 not available');
+  assert.equal(page.get('.invited-table').attributes('data-table-id'), '2');
+  await page.get(seat).trigger('click');
+  await page.get('.mist-seat-dialog input').setValue('二桌棋友');
+  await page.get('.mist-seat-dialog form').trigger('submit');
+  await waitUntil(() => !!localStorage.getItem(secondKey) && page.find('.self-seat').exists(), 'table 2 did not join');
+  assert.equal(localStorage.getItem(firstKey), null);
+  const player = JSON.parse(localStorage.getItem(secondKey)!).playerId;
+  page.unmount();
+  page = mount(MistChessPage, options);
+  await waitUntil(() => page.find('.self-seat').exists() && page.get('.self-seat').text().includes('二桌棋友'), 'table 2 not restored');
+  assert.equal(JSON.parse(localStorage.getItem(secondKey)!).playerId, player);
+  await (page.vm as unknown as { leaveForNavigation(): Promise<void> }).leaveForNavigation();
+  assert.equal(localStorage.getItem(secondKey), null);
 });

@@ -7,106 +7,137 @@ interface TablePlayer {
   side: Side;
   nickname: string;
   avatar: string | null;
-  identity: 'account' | 'guest';
   ready: boolean;
+  online?: boolean;
 }
 
 const props = withDefaults(defineProps<{
   title: string;
-  eyebrow: string;
+  tableId: number;
   phase: 'lobby' | 'playing' | 'finished';
   players: TablePlayer[];
   busy: boolean;
   sideNames?: Partial<Record<Side, string>>;
   watchEnabled?: boolean;
-  showCount?: boolean;
-  showHint?: boolean;
-  compact?: boolean;
-  minimal?: boolean;
-}>(), {
-  watchEnabled: true,
-  showCount: true,
-  showHint: true,
-  compact: false,
-  minimal: false,
-});
+}>(), { watchEnabled: true });
 const emit = defineEmits<{ seat: [side: Side]; watch: [] }>();
 
-const guestAvatar = 'images/guest-avatar.svg';
-const playerFor = (side: Side) => props.players.find(player => player.side === side);
-const sideName = (side: Side) => props.sideNames?.[side] ?? (side === 'red' ? '红方' : '黑方');
-const avatarFor = (side: Side) => {
-  const player = playerFor(side);
-  return player ? backendAssetUrl(player.avatar) || guestAvatar : null;
-};
-const statusText = computed(() => {
-  if (props.phase === 'playing') return props.watchEnabled === false ? '迷雾对局进行中 · 第一版暂不开放观战' : '对局中 · 点击桌子观战';
-  if (props.phase === 'finished') return props.watchEnabled === false ? '本局结束 · 仅对局双方可见终局棋盘' : '本局结束 · 查看棋盘';
-  if (props.players.length === 2) return '双方已入座 · 等待准备';
-  if (props.players.length === 1) return '等待另一位棋友';
-  return `空桌 · 请选择${sideName('red')}或${sideName('black')}`;
+const sides = ['red', 'black'] as const;
+const seats = computed(() => sides.map(side => ({
+  side,
+  label: props.sideNames?.[side] ?? (side === 'red' ? '红方' : '黑方'),
+  player: props.players.find(player => player.side === side),
+})));
+const canWatch = computed(() => props.watchEnabled && props.phase !== 'lobby');
+const tableLabel = computed(() => `${props.tableId} 号桌`);
+const status = computed(() => {
+  if (props.phase === 'playing') return canWatch.value ? '点击观战' : '对局中';
+  if (props.phase === 'finished') return canWatch.value ? '查看终局' : '已结束';
+  if (props.players.length === 2) return '等待准备';
+  if (props.players.length === 1) return '还差一位';
+  return '等待入座';
 });
-const canWatch = computed(() => props.watchEnabled !== false && props.phase !== 'lobby');
-const occupiedCount = computed(() => props.players.length);
 </script>
 
 <template>
-  <section class="game-table-scene" :class="{ compact }" aria-labelledby="game-table-title">
-    <div v-if="!minimal" class="game-table-caption">
-      <span>{{ eyebrow }}</span>
-      <strong v-if="showCount">{{ occupiedCount }}/2 人</strong>
-    </div>
+  <section class="game-table-scene" :class="phase" :data-table-id="tableId" :aria-label="title + tableLabel">
     <div class="game-table-row">
-      <button v-for="side in (['red', 'black'] as const)" :key="side" type="button"
-        class="game-table-seat" :class="[side, { occupied: !!playerFor(side) }]"
-        :disabled="busy || phase !== 'lobby' || !!playerFor(side)"
-        :aria-label="`${sideName(side)}席位，${playerFor(side) ? playerFor(side)!.nickname : '空位'}`"
-        @click="emit('seat', side)">
-        <span class="game-avatar-frame">
-          <img v-if="avatarFor(side)" :src="avatarFor(side)!" alt="">
-          <span v-else class="game-avatar-empty" aria-hidden="true"></span>
+      <button v-for="{ side, player, label } in seats" :key="side" type="button"
+        class="game-table-seat" :class="[side, { occupied: !!player }]"
+        :disabled="busy || phase !== 'lobby' || !!player"
+        :aria-label="`${tableLabel}，${label}席位，${player?.nickname ?? '空位'}`"
+        :title="player?.nickname ?? label + '入座'" @click="emit('seat', side)">
+        <span class="game-avatar-frame" aria-hidden="true">
+          <img v-if="player" :src="backendAssetUrl(player.avatar) || 'images/guest-avatar.svg'" alt="">
+          <template v-else>{{ label.slice(0,1) }}<i v-if="phase === 'lobby'">+</i></template>
         </span>
-        <strong v-if="!minimal">{{ playerFor(side)?.nickname || '空位' }}</strong>
-        <small v-if="!minimal">{{ sideName(side) }} · {{ playerFor(side) ? (playerFor(side)!.ready ? '已准备' : '已入座') : '点击入座' }}</small>
+        <span class="seat-copy">
+          <strong>{{ player?.nickname || (phase === 'lobby' ? label + '入座' : '空位') }}</strong>
+          <small v-if="player">{{ label }} · {{ player.online === false ? '暂离' : phase === 'playing' ? '对局中' : phase === 'finished' ? '已结束' : player.ready ? '已准备' : '已入座' }}</small>
+        </span>
       </button>
-
       <button class="game-table-center" :class="{ active: phase === 'playing', finished: phase === 'finished' }"
-        type="button" :disabled="!canWatch" :aria-label="canWatch ? '点击观战' : '等待入座'" @click="emit('watch')">
-        <span v-if="!minimal" class="game-table-seal" aria-hidden="true">弈</span>
-        <span v-if="!minimal" class="eyebrow">{{ canWatch ? '棋桌已开局' : '公开棋桌' }}</span>
-        <strong id="game-table-title">{{ title }}</strong>
-        <small v-if="!minimal">{{ statusText }}</small>
+        type="button" :disabled="busy || !canWatch" :aria-label="tableLabel + '，' + status" @click="emit('watch')">
+        <svg viewBox="0 0 390 108" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8">
+          <path d="M10 9H380V99H10ZM10 31.5H380M10 54H380M10 76.5H380M10 31.5L77 76.5M10 76.5L77 31.5M380 31.5L313 76.5M380 76.5L313 31.5"/>
+          <path v-for="n in 4" :key="n" :d="`M${10 + n * 33.5} 9V99 M${380 - n * 33.5} 9V99`"/>
+        </svg>
+        <span class="table-plaque">
+          <strong class="table-number">{{ tableLabel }}</strong>
+          <span class="table-state"><i></i>{{ status }}</span>
+        </span>
       </button>
     </div>
-    <p v-if="showHint && !minimal" class="game-table-hint">{{ phase === 'lobby' ? '点击左右头像选择阵营并入座；入座后再进入棋盘。'
-      : watchEnabled === false ? '迷雾象棋第一版关闭观战；对局双方刷新或断线后仍会恢复各自视野。'
-      : '对局已经开始，请点击中间桌子进入旁观。' }}</p>
   </section>
 </template>
 
 <style scoped>
-.game-table-scene{display:grid;gap:12px;padding:24px;border:1px solid #cdbb9f;border-radius:18px;background:linear-gradient(145deg,#f7f0e3,#eadcc3);box-shadow:0 20px 48px #5943231a}.game-table-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px;color:#796344;font-size:10px;letter-spacing:.12em;text-transform:uppercase}.game-table-caption strong{font-weight:600;letter-spacing:0}.game-table-row{display:grid;grid-template-columns:minmax(120px,180px) minmax(260px,1fr) minmax(120px,180px);align-items:stretch;gap:14px}.game-table-seat{--seat:#a64b3c;display:grid;justify-items:center;align-content:center;gap:8px;min-width:0;min-height:210px;padding:16px 10px;border:2px solid #cbbba3;border-radius:14px;background:linear-gradient(155deg,#f3ede2,#e6dbca);color:#625340;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.game-table-seat.red{grid-column:1}.game-table-seat.black{--seat:#343e48;grid-column:3}.game-table-center{grid-column:2;grid-row:1}.game-table-seat:not(:disabled):hover{transform:translateY(-3px);border-color:var(--seat);box-shadow:0 12px 24px #59432315}.game-table-seat.occupied{border-color:#4f789d;background:linear-gradient(155deg,#e8f0f7,#d8e6f1);box-shadow:inset 0 0 0 2px #ffffff80;cursor:default;opacity:1}.game-avatar-frame{display:grid;place-items:center;width:88px;height:88px;overflow:hidden;border:3px solid #f7edda;border-radius:14px;background:#d3c8b8;box-shadow:0 0 0 2px #a9916d,0 8px 16px #4a392624}.game-table-seat.occupied .game-avatar-frame{box-shadow:0 0 0 2px #4f789d,0 8px 16px #314a6429}.game-avatar-frame img{width:100%;height:100%;object-fit:cover}.game-avatar-empty{display:block;width:52px;height:58px;border-radius:12px;background:#c9baa7}.game-table-seat strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 15px/1.3 "Songti SC","SimSun",serif}.game-table-seat small{color:#88765e;font-size:10px;text-align:center}.game-table-center{position:relative;display:grid;place-items:center;align-content:center;gap:7px;min-width:0;min-height:210px;padding:20px;border:2px solid #b79c73;border-radius:16px;background:linear-gradient(145deg,#efe1c8,#d8c2a0);color:#5c4935;box-shadow:inset 0 0 0 4px #fff8e666,inset 0 0 35px #7b59321a;transition:background .2s ease,border-color .2s ease,transform .18s ease}.game-table-center:not(:disabled):hover{transform:translateY(-2px)}.game-table-center.active{border-color:#527ca2;background:linear-gradient(145deg,#eaf2f8,#cedfeb);color:#38536a;box-shadow:inset 0 0 0 4px #ffffff80,0 10px 28px #385d7b1f}.game-table-center.finished{background:linear-gradient(145deg,#ebe7df,#d6d0c5)}.game-table-seal{display:grid;place-items:center;width:50px;height:50px;border:1px solid #ad936c;border-radius:50%;background:#fff8e980;color:#8d6a37;font:700 27px/1 "STKaiti","KaiTi",serif}.game-table-center .eyebrow{font-size:9px;color:#8e7657}.game-table-center strong{font:700 23px/1.25 "Songti SC","SimSun",serif;letter-spacing:.06em}.game-table-center small{max-width:280px;color:#806d57;font-size:11px;line-height:1.6;text-align:center}.game-table-hint{margin:0;color:#88775f;font-size:10px;line-height:1.65;text-align:center}@media(max-width:700px){.game-table-scene{padding:14px}.game-table-row{grid-template-columns:1fr 1fr;gap:9px}.game-table-center{grid-column:1/-1;grid-row:2;min-height:150px}.game-table-seat.red{grid-column:1;grid-row:1}.game-table-seat.black{grid-column:2;grid-row:1}.game-table-seat{min-height:160px}.game-avatar-frame{width:72px;height:72px}.game-table-center strong{font-size:21px}}
-.game-table-scene.compact{padding:14px;gap:8px}
-.compact .game-table-row{grid-template-columns:minmax(74px,1fr) minmax(160px,1.35fr) minmax(74px,1fr);gap:8px}
-.compact .game-table-seat{min-height:150px;padding:10px 6px;gap:5px}
-.compact .game-avatar-frame{width:58px;height:58px;border-width:2px}
-.compact .game-table-seat strong{font-size:13px}
-.compact .game-table-seat small{font-size:8px}
-.compact .game-table-center{padding:12px 8px}
-.compact .game-table-center strong{font-size:20px}
-.compact .game-table-center small{font-size:9px}
-@media(max-width:640px){
-  .game-table-scene{padding:12px;gap:8px}
-  .game-table-scene.compact .game-table-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-  .game-table-scene.compact .game-table-seat{min-height:116px;padding:9px 5px;gap:4px}
-  .game-table-scene.compact .game-table-seat.red{grid-column:1;grid-row:1}
-  .game-table-scene.compact .game-table-seat.black{grid-column:2;grid-row:1}
-  .game-table-scene.compact .game-table-center{grid-column:1/-1;grid-row:2;min-height:82px;padding:9px 8px}
-  .game-table-scene.compact .game-avatar-frame{width:50px;height:50px}
-  .game-table-scene.compact .game-table-seat strong{font-size:12px}
-  .game-table-scene.compact .game-table-seat small{font-size:8px}
-  .game-table-scene.compact .game-table-center strong{font-size:18px}
-  .game-table-scene.compact .game-table-center small{font-size:8px}
-  .game-table-caption{font-size:9px}
+.game-table-scene{
+  --red:#a84131;--black:#314449;
+  padding:13px;border:1px solid #deceb6;border-radius:17px;
+  background:linear-gradient(110deg,#fffcf5,#faf5eb);
+  box-shadow:0 5px 15px #54331509,0 2px 2px #54331508,inset 0 1px #fff;
+}
+.invited-table{border-color:#b47e45;box-shadow:0 0 0 3px #ad784f24}
+.game-table-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1.9fr) minmax(0,1fr);gap:10px}
+.game-table-seat,.game-table-center{min-width:0;border:0;border-radius:10px;transition:background .18s,box-shadow .18s,transform .18s}
+.game-table-seat{
+  --ink:var(--red);display:flex;align-items:center;justify-content:center;gap:14px;
+  padding:12px 5px;background:transparent;color:var(--ink);
+}
+.game-table-seat.black{--ink:var(--black);grid-column:3;grid-row:1}
+.game-table-seat:enabled:hover,.game-table-seat:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.game-table-seat:disabled,.game-table-center:disabled{opacity:1;cursor:default}
+.game-table-seat:enabled:hover .game-avatar-frame{transform:translateY(-3px)}
+.game-avatar-frame{
+  position:relative;display:grid;place-items:center;flex:0 0 auto;width:54px;aspect-ratio:1;border-radius:50%;
+  font:700 25px/1 KaiTi,STKaiti,serif;color:#fff7df;background:linear-gradient(150deg,#ffffff25,transparent 65%),var(--ink);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 75%,#1f140e),0 6px 8px #4729142a;
+  outline:1px solid #ffefd699;outline-offset:-5px;transition:transform .18s;
+}
+.game-avatar-frame i{
+  position:absolute;bottom:-2px;right:-4px;display:grid;place-items:center;width:21px;height:21px;
+  background:#fffaf0;border:1px solid #dfcfb5;border-radius:50%;font:600 16px/1 Arial;color:var(--ink);
+}
+.occupied .game-avatar-frame{outline:0;box-shadow:0 0 0 2px var(--ink);overflow:hidden}
+.game-avatar-frame img{width:100%;height:100%;object-fit:cover}
+.seat-copy{min-width:0;display:grid;gap:5px;text-align:left}
+.seat-copy strong,.seat-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat-copy strong{font:700 16px/1.4 "Songti SC",SimSun,serif}
+.seat-copy small{font-size:11px;color:#796959}
+.game-table-center{
+  position:relative;grid-column:2;grid-row:1;display:grid;place-items:center;min-height:108px;
+  background:repeating-linear-gradient(1deg,#87450006 0 1px,transparent 1px 5px),linear-gradient(110deg,#e4bc80,#f6dfb4 45%,#e5bf86);
+  box-shadow:inset 0 0 0 1px #be9158,inset 0 0 0 4px #fff2da44,inset 0 -4px 9px #76481620;
+}
+.game-table-center svg{position:absolute;inset:0;width:100%;height:100%;color:#875a2f65;pointer-events:none}
+.table-plaque{
+  position:relative;display:grid;place-content:center;gap:7px;min-width:110px;padding:8px 16px;
+  background:#f8e5c2;outline:1px solid #a87640;outline-offset:3px;border-radius:4px;
+  box-shadow:0 0 0 7px #efd4a6;
+}
+.table-number{color:#543823;font:700 22px/1.1 "Songti SC",SimSun,serif;letter-spacing:2px}
+.table-state{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#725332}
+.table-state i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.game-table-center:enabled:hover{transform:translateY(-2px);box-shadow:0 4px 12px #54331524,inset 0 0 0 2px #ae7846}
+.game-table-center:enabled .table-state{color:#1d654e;font-weight:700}
+.game-table-center.active .table-plaque{background:#fff6e2;outline-color:#86602f}
+@media(max-width:830px){
+  .game-table-seat{flex-direction:column;gap:8px;padding:6px 0}
+  .seat-copy{text-align:center;max-width:100%;gap:2px}
+  .game-avatar-frame{width:46px;font-size:22px}
+  .seat-copy strong{font-size:14px}
+  .game-table-row{grid-template-columns:minmax(0,1fr) minmax(122px,1.8fr) minmax(0,1fr);gap:5px}
+}
+@media(max-width:540px){
+  .game-table-scene{padding:10px 5px;border-radius:13px}
+  .game-table-row{grid-template-columns:minmax(0,1fr) minmax(105px,1.65fr) minmax(0,1fr)}
+  .game-table-center{min-height:95px}
+  .table-plaque{min-width:0;padding:7px 9px;gap:6px}
+  .table-number{font-size:17px;letter-spacing:1px}
+  .table-state{font-size:11px;gap:4px}
+  .seat-copy strong{font-size:13px}
+  .game-avatar-frame{width:43px}
+  .game-avatar-frame i{width:17px;height:17px;font-size:13px}
 }
 </style>

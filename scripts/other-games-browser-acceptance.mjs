@@ -266,7 +266,7 @@ async function runGame(devtools, game) {
   try {
     const red = await create({ width: 1440, height: 1000 });
     await waitFor(devtools, red, `document.querySelector('${game.root}[data-connection="online"]') !== null`, `${game.name}连接`);
-    await waitFor(devtools, red, `document.querySelectorAll('${game.tableSeat}').length === 2`, `${game.name}棋桌`);
+    await waitFor(devtools, red, `document.querySelectorAll('${game.tableSeat}').length === 4`, `${game.name}棋桌`);
     await waitFor(devtools, red, `document.querySelectorAll('${game.pieces}').length === 0`, `${game.name}初始棋桌`);
     const empty = await screenshot(devtools, red, `${game.name}-棋桌-桌面.png`);
     const desktop = await evaluate(devtools, red, `(() => ({
@@ -334,9 +334,56 @@ async function runGame(devtools, game) {
   }
 }
 
+async function checkLobbies(devtools) {
+  const desktop = { width: 1366, height: 768 };
+  const mobile = { width: 390, height: 844, mobile: true };
+  const outputs = {};
+  for (const mode of ['other', 'lobby', 'five-soldiers', 'horse-chess', 'chinese-chess', 'mist-chess', 'beast-chess']) {
+    const page = await createPage(devtools, `${origin}/?mode=${mode}`, desktop);
+    try {
+      const ready = mode === 'other' ? "document.querySelectorAll('.variant-entry').length === 5"
+        : mode === 'lobby' ? "document.querySelector('.club-seat:enabled')"
+        : "document.querySelectorAll('.game-table-scene').length === 2 && document.querySelectorAll('.game-table-seat:enabled').length === 4";
+      await waitFor(devtools, page, ready, mode + ' 入口');
+      for (const size of [desktop, mobile]) {
+        await setViewport(devtools, page, size);
+        await waitFor(devtools, page, 'innerWidth === ' + size.width, '视口宽度');
+        const metrics = await evaluate(devtools, page, `(() => {
+          const rows = [...document.querySelectorAll('.game-table-scene')];
+          const entry = document.querySelector('.software-battle-entry');
+          return {
+            overflow: document.documentElement.scrollWidth > innerWidth,
+            ids: rows.map(row => row.dataset.tableId),
+            labels: rows.map(row => row.querySelector('.table-number').textContent),
+            tapTargets: rows.every(row => [...row.querySelectorAll('.game-table-seat')].every(s => s.offsetWidth >= 44 && s.offsetHeight >= 44)),
+            exhibitionBelow: !!entry && entry.getBoundingClientRect().top >= rows[1].getBoundingClientRect().bottom,
+          };
+        })()`);
+        if (metrics.overflow || !metrics.tapTargets || (mode === 'chinese-chess' && !metrics.exhibitionBelow))
+          throw new Error(mode + ' 布局异常 ' + JSON.stringify(metrics));
+        if (mode !== 'other' && mode !== 'lobby' &&
+          (metrics.ids.join() !== '1,2' || metrics.labels.join() !== '1 号桌,2 号桌'))
+          throw new Error(mode + ' 桌号错误 ' + JSON.stringify(metrics));
+        const key = mode + '-' + size.width;
+        outputs[key] = await screenshot(devtools, page, key + '.png');
+      }
+      if (mode === 'chinese-chess') {
+        await clickSelector(devtools, page, '.software-battle-entry');
+        await waitFor(devtools, page, "document.querySelector('.exhibition-side.red')", '软件大战选手');
+        await clickSelector(devtools, page, '.exhibition-side.red');
+        await waitFor(devtools, page, "document.querySelectorAll('.exhibition-tier').length === 4", '四档选择');
+        outputs.picker = await screenshot(devtools, page, 'exhibition-picker.png');
+      }
+    } finally {
+      await devtools.send('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+    }
+  }
+  return outputs;
+}
+
 const { child, devtools } = await launchChrome();
 try {
-  const results = {};
+  const results = { lobbies: await checkLobbies(devtools) };
   for (const game of games) results[game.key] = await runGame(devtools, game);
   console.log(JSON.stringify(results, null, 2));
 } finally {

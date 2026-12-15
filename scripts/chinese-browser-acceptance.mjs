@@ -346,11 +346,11 @@ async function main() {
     await waitFor(devtools, black, `document.querySelector('.draw-offer-bar') !== null`, '黑方收到提和');
     await clickButton(devtools, black, '同意');
     stage('和棋终局与再来一局');
-    await waitFor(devtools, black, `document.querySelector('.result-banner')?.textContent.includes('双方同意和棋')`, '和棋终局结果');
+    await waitFor(devtools, black, `document.querySelector('.board-result-card')?.textContent.includes('双方同意和棋')`, '和棋终局结果');
     const finishedScreenshot = await capture(devtools, black, '中国象棋-桌面-终局.png');
 
     await clickButton(devtools, black, '再来一局');
-    await waitFor(devtools, black, `!document.querySelector('.result-banner') && document.querySelector('.game-board-waiting-card') !== null`, '同房间再来一局');
+    await waitFor(devtools, black, `!document.querySelector('.board-result-card') && document.querySelector('.game-board-waiting-card') !== null`, '同房间再来一局');
     const rematchAudit = await evaluate(devtools, black, `(() => ({
       pieces: document.querySelectorAll('.chinese-piece').length,
       players: [...document.querySelectorAll('.chinese-seat-copy strong')].map(element => element.textContent.trim()),
@@ -364,7 +364,7 @@ async function main() {
     await clickSelector(devtools, red, '.chinese-page-nav button', '返回其他玩法');
     stage('验证主动导航释放席位');
     await waitFor(devtools, red, `new URL(location.href).searchParams.get('mode') === 'other'`, '返回其他玩法');
-    await waitFor(devtools, black, `document.querySelector('.result-banner') !== null && document.querySelector('.opponent-seat')?.textContent.includes('等待棋友')`, '主动离开释放席位');
+    await waitFor(devtools, black, `document.querySelector('.board-result-card') !== null && document.querySelector('.opponent-seat')?.textContent.includes('等待棋友')`, '主动离开释放席位');
 
     await devtools.send('Emulation.setDeviceMetricsOverride', {
       width: 390,

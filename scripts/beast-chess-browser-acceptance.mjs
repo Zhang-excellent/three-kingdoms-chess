@@ -243,7 +243,7 @@ const { child, devtools } = await launchChrome();
 try {
   const lower = await createPage(devtools, { width: 1366, height: 768 });
   await waitFor(devtools, lower, `document.querySelector('.beast-page[data-connection="online"]') !== null`, '斗兽棋棋桌连接');
-  await waitFor(devtools, lower, `document.querySelectorAll('.game-table-seat').length === 2`, '斗兽棋空桌');
+  await waitFor(devtools, lower, `document.querySelectorAll('.game-table-seat').length === 4`, '斗兽棋空桌');
   await evaluate(devtools, lower, `(() => {
     const key = 'three-kingdoms-chess:audio-v1';
     const value = JSON.parse(localStorage.getItem(key) || '{}');
@@ -444,7 +444,7 @@ try {
   await clickButton(devtools, upper, '确认认输', 'dialog[open]');
   await waitFor(devtools, lower, `document.querySelector('.result-banner')?.textContent.includes('下方因对手认输获胜')`, '下方看到认输胜利');
   await clickButton(devtools, upper, '退出', '.beast-action-row');
-  await waitFor(devtools, upper, `document.querySelector('.game-table-seat.black')?.textContent.includes('空位')`, '退出释放席位');
+  await waitFor(devtools, upper, `document.querySelector('.game-table-seat.black:enabled')`, '退出释放席位');
 
   if (devtools.runtimeErrors.length)
     throw new Error(`浏览器运行时异常：${devtools.runtimeErrors.join('\n')}`);

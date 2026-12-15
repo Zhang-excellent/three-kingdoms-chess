@@ -15,7 +15,7 @@ const { default: HorseChessPage } = await import(componentPath);
 
 after(async () => {
   GlobalRegistrator.unregister();
-  server.horse.dispose();
+  for (const table of server.horseTables) table.dispose();
   await new Promise<void>(resolve => server.io.close(() => resolve()));
   server.authService.close();
 });
@@ -38,8 +38,7 @@ async function enterGuestSeat(
     () => !(wrapper.get(seatSelector).element as HTMLButtonElement).disabled,
     `${seatSelector} did not become available`,
   );
-  const side = seatSelector.endsWith('.red') ? 'red' : 'black';
-  (wrapper.vm as unknown as { openSeat: (side: 'red' | 'black') => void }).openSeat(side);
+  await wrapper.get(seatSelector).trigger('click');
   const dialog = wrapper.get('.horse-seat-dialog').element as HTMLDialogElement;
   await waitUntil(() => dialog.open, 'Horse Chess seat dialog did not open');
   await wrapper.get('.horse-seat-dialog input').setValue(nickname);
@@ -48,13 +47,13 @@ async function enterGuestSeat(
     && wrapper.text().includes(nickname), `${nickname} did not enter the board`);
 }
 
-test('Horse Chess opens as one table, seats by avatar, starts after both ready, and stays read-only for visitors', async t => {
+test('Horse Chess opens on two tables, seats by avatar, starts after both ready, and stays read-only for visitors', async t => {
   localStorage.removeItem(HORSE_CHESS_SESSION_KEY);
   const red = mount(HorseChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => red.unmount());
-  assert.equal(red.findAll('.game-table-seat').length, 2);
+  assert.equal(red.findAll('.game-table-seat').length, 4);
   assert.equal(red.findAll('.horse-piece').length, 0);
-  assert.match(red.get('.game-table-center').text(), /马棋/);
+  assert.deepEqual(red.findAll('.table-number').map(node => node.text()), ['1 号桌', '2 号桌']);
 
   await waitUntil(() => red.get('.horse-page').attributes('data-connection') === 'online', 'red did not connect');
   await waitUntil(() => !(red.get('.game-table-seat.red').element as HTMLButtonElement).disabled, 'red table seat did not become available');
@@ -71,7 +70,7 @@ test('Horse Chess opens as one table, seats by avatar, starts after both ready, 
   localStorage.removeItem(HORSE_CHESS_SESSION_KEY);
   const black = mount(HorseChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => black.unmount());
-  assert.equal(black.findAll('.game-table-seat').length, 2);
+  assert.equal(black.findAll('.game-table-seat').length, 4);
   assert.equal(black.findAll('.horse-piece').length, 0);
   await waitUntil(() => black.get('.horse-page').attributes('data-connection') === 'online', 'black did not connect');
   await waitUntil(() => black.get('.game-table-seat.red').attributes('aria-label')?.includes('马棋红游客') === true,
@@ -115,4 +114,34 @@ test('Horse Chess opens as one table, seats by avatar, starts after both ready, 
   await (black.vm as unknown as LeaveForNavigation).leaveForNavigation();
   await (red.vm as unknown as LeaveForNavigation).leaveForNavigation();
   assert.equal(localStorage.getItem(HORSE_CHESS_SESSION_KEY), null);
+});
+
+test('HorseChess table 2 restores its seat without overwriting table 1', async t => {
+  const firstKey = HORSE_CHESS_SESSION_KEY;
+  const secondKey = firstKey + ':table2';
+  localStorage.removeItem(firstKey);
+  localStorage.removeItem(secondKey);
+  window.history.replaceState(null, '', origin + '/?table=2');
+  const options = { attachTo: document.body, props: { accountName: null } };
+  let page = mount(HorseChessPage, options);
+  t.after(() => {
+    page.unmount();
+    localStorage.removeItem(secondKey);
+    window.history.replaceState(null, '', origin);
+  });
+  const seat = '[data-table-id="2"] .game-table-seat.red';
+  await waitUntil(() => !page.get(seat).element.hasAttribute('disabled'), 'table 2 not available');
+  assert.equal(page.get('.invited-table').attributes('data-table-id'), '2');
+  await page.get(seat).trigger('click');
+  await page.get('.horse-seat-dialog input').setValue('二桌棋友');
+  await page.get('.horse-seat-dialog form').trigger('submit');
+  await waitUntil(() => !!localStorage.getItem(secondKey) && page.find('.self-seat').exists(), 'table 2 did not join');
+  assert.equal(localStorage.getItem(firstKey), null);
+  const player = JSON.parse(localStorage.getItem(secondKey)!).playerId;
+  page.unmount();
+  page = mount(HorseChessPage, options);
+  await waitUntil(() => page.find('.self-seat').exists() && page.get('.self-seat').text().includes('二桌棋友'), 'table 2 not restored');
+  assert.equal(JSON.parse(localStorage.getItem(secondKey)!).playerId, player);
+  await (page.vm as unknown as { leaveForNavigation(): Promise<void> }).leaveForNavigation();
+  assert.equal(localStorage.getItem(secondKey), null);
 });

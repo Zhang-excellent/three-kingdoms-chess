@@ -28,6 +28,8 @@ const AUTH_COOKIE = 'three_chess_session';
 const WEB_ORIGINS = ['https://chess.zlydev.cn', 'https://47.95.251.153'];
 const ANDROID_ORIGIN = 'https://localhost';
 const LOCAL_DEVELOPMENT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const TABLE_NUMBERS = [1, 2] as const;
+type VariantTable = (FiveState | HorseState | MistState | BeastState) & { table: 1 | 2 };
 
 export interface OnlineServerOptions {
   authService?: AuthService;
@@ -140,12 +142,12 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   };
   const rooms = new RoomService(broadcast, 60_000, 180_000,
     record => authService.saveCompletedGame(record), now);
-  const five = new FiveSoldiersService(service => {
+  const fiveTables = TABLE_NUMBERS.map(() => new FiveSoldiersService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('five:state', item.state);
-  }, 60_000, 60_000, now);
-  const horse = new HorseChessService(service => {
+  }, 60_000, 60_000, now));
+  const horseTables = TABLE_NUMBERS.map(() => new HorseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('horse:state', item.state);
-  }, 60_000, now);
+  }, 60_000, now));
   const pikafish = options.chineseEngine ?? new PikafishEngineClient(pikafishConfigFromEnv());
   const chineseTables = ([1, 2] as const).map(table => new ChineseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
@@ -162,12 +164,13 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   const chineseExhibition = new ChineseExhibitionService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:exhibition-state', item.state);
   }, exhibitionEngine);
-  const mist = new MistChessService(service => {
+  const mistTables = TABLE_NUMBERS.map(() => new MistChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('mist:state', item.state);
-  }, 60_000, now, record => authService.saveCompletedMistGame(record));
-  const beast = new BeastChessService(service => {
+  }, 60_000, now, record => authService.saveCompletedMistGame(record)));
+  const beastTables = TABLE_NUMBERS.map(() => new BeastChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('beast:state', item.state);
-  }, 60_000, now);
+  }, 60_000, now));
+  const variantTables = { five: fiveTables, horse: horseTables, mist: mistTables, beast: beastTables };
   const internalError = <T>(done: (ack: ClientAck<T>) => void) =>
     done({ ok: false, code: 'INTERNAL_ERROR', error: '服务器暂时无法处理请求，请稍后重试。' });
   const fiveInternalError = <T>(done: (ack: FiveAck<T>) => void) =>
@@ -326,6 +329,14 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
 
   io.on('connection', socket => {
     const chinese = chineseFor(socket.handshake.query.table);
+    // Bind the table for the whole connection, including resume, move and disconnect.
+    // Clients released before the two-table lobby always play on table 1.
+    const table = socket.handshake.auth?.tableId ?? socket.handshake.query.table;
+    const tableIndex = table === 2 || table === '2' ? 1 : 0;
+    const five = fiveTables[tableIndex];
+    const horse = horseTables[tableIndex];
+    const mist = mistTables[tableIndex];
+    const beast = beastTables[tableIndex];
     const currentUser = (): AuthUser | null => {
       const user = authService.authenticate(cookieToken(socket.handshake.headers.cookie));
       rooms.setSocketAccount(socket.id, user?.id ?? null, user?.avatarUrl ?? null);
@@ -348,6 +359,14 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
       socket.leave(PUBLIC_LOBBY);
       done({ ok: true, data: undefined });
     });
+    for (const [game, tables] of Object.entries(variantTables)) {
+      socket.on(`${game}:tables`, (_payload: unknown, done: (ack: ClientAck<VariantTable[]>) => void) => {
+        if (typeof done !== 'function') return;
+        // Listing a table never registers a spectator or sends the board or move history.
+        const data = tables.map((service, index) => ({ ...service.tableSummary(), table: TABLE_NUMBERS[index] }));
+        done({ ok: true, data });
+      });
+    }
     socket.on('five:inspect', (_payload: unknown, done: (ack: FiveAck<FiveState>) => void) => {
       if (typeof done !== 'function') return;
       try {
@@ -1138,5 +1157,9 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
     });
   });
 
-  return { app, httpServer, io, rooms, five, horse, chinese, chineseTables, chineseExhibition, mist, beast, authService };
+  return {
+    app, httpServer, io, rooms, authService, chinese, chineseTables, chineseExhibition,
+    five: fiveTables[0], horse: horseTables[0], mist: mistTables[0], beast: beastTables[0],
+    fiveTables, horseTables, mistTables, beastTables,
+  };
 }

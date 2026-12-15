@@ -291,15 +291,14 @@ async function main() {
     await waitFor(devtools, black, `document.querySelectorAll('.move-list li').length === 3
       && !document.querySelector('.engine-error-bar')`, '东邪-黄药师红方再次回应');
     await clickSelector(devtools, black, '.game-action-menu-toggle', '对局菜单');
-    const drawDisabled = await evaluate(devtools, black, `(() => {
-      const button = [...document.querySelectorAll('.game-action-menu-list button')]
-        .find(item => item.textContent.trim() === '提和');
-      return button?.disabled === true;
-    })()`);
+    await clickButton(devtools, black, '提和');
+    await waitFor(devtools, black, `document.querySelector('.board-center-notice')?.textContent.includes('40')
+      && !document.querySelector('.board-result-card')`, '人机对局未满 40 回合时拒绝提和');
+    await clickSelector(devtools, black, '.game-action-menu-toggle', '对局菜单');
     await clickButton(devtools, black, '认输');
     await waitFor(devtools, black, `document.querySelector('.reset-dialog[open]') !== null`, '认输确认弹窗');
     await clickButton(devtools, black, '确认认输');
-    await waitFor(devtools, black, `document.querySelector('.result-banner') !== null`, '认输终局');
+    await waitFor(devtools, black, `document.querySelector('.board-result-card') !== null`, '认输终局');
     await clickButton(devtools, black, '再来一局');
     await waitFor(devtools, black, `document.querySelector('.game-board-waiting-card') !== null
       && document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '再来一局保留东邪-黄药师');
@@ -310,7 +309,6 @@ async function main() {
     metrics.rematch = await evaluate(devtools, black, `(() => ({
       moves: document.querySelectorAll('.move-list li').length,
       engineSeat: document.querySelector('.opponent-seat .chinese-seat-copy strong')?.textContent.trim(),
-      drawDisabled: ${JSON.stringify(drawDisabled)},
     }))()`);
     await leaveByNavigation(devtools, black);
 
@@ -369,7 +367,6 @@ async function main() {
     if (metrics.rematch.engineSeat !== '东邪-黄药师' || metrics.rematch.moves !== 1) {
       throw new Error('再来一局没有保留东邪-黄药师或自动首步。');
     }
-    if (!metrics.rematch.drawDisabled) throw new Error('人机对局仍允许提和。');
     if (!metrics.regression.entries.some(entry => entry.includes('中国象棋')))
       throw new Error('其他玩法入口回归失败。');
     console.log(JSON.stringify(audit, null, 2));

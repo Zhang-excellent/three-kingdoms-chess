@@ -9,14 +9,7 @@ import { socketIoConfig } from '../network-config.ts';
 
 const emit = defineEmits<{ close: [] }>();
 
-interface TierInfo { name: string; avatar: string }
-const TIERS: Record<ChineseEngineTier, TierInfo> = {
-  master: { name: '东邪-黄药师', avatar: 'images/huang-yaoshi.png' },
-  training: { name: '长春子-丘处机', avatar: 'images/qiuchuji.png' },
-  beginner: { name: '尹志平', avatar: 'images/yin-zhiping.png' },
-  novice: { name: '郭啸天', avatar: 'images/guo-xiaotian-weak.png' },
-};
-const tierOrder: ChineseEngineTier[] = ['master', 'training', 'beginner', 'novice'];
+import { opponents as TIERS, tierOrder } from '../chinese-opponents.ts';
 
 const state = ref<ChineseExhibitionState | null>(null);
 const connection = ref<'offline' | 'connecting' | 'online'>('offline');
@@ -110,22 +103,23 @@ onBeforeUnmount(() => {
     <template v-if="state">
       <section class="exhibition-scoreboard">
         <button type="button" class="exhibition-side red" :disabled="state.phase !== 'lobby'" @click="openPicker('red')">
-          <span class="exhibition-avatar"><img v-if="redInfo" :src="redInfo.avatar" alt=""><b v-else>?</b></span>
-          <strong>{{ redInfo?.name ?? '红方' }}</strong>
+          <span class="exhibition-avatar"><img v-if="redInfo" :src="redInfo.avatar" alt=""><b v-else>＋</b></span>
+          <strong>{{ redInfo?.name ?? '选择红方棋手' }}</strong>
         </button>
         <span class="exhibition-vs">VS</span>
         <button type="button" class="exhibition-side black" :disabled="state.phase !== 'lobby'" @click="openPicker('black')">
-          <span class="exhibition-avatar"><img v-if="blackInfo" :src="blackInfo.avatar" alt=""><b v-else>?</b></span>
-          <strong>{{ blackInfo?.name ?? '黑方' }}</strong>
+          <span class="exhibition-avatar"><img v-if="blackInfo" :src="blackInfo.avatar" alt=""><b v-else>＋</b></span>
+          <strong>{{ blackInfo?.name ?? '选择黑方棋手' }}</strong>
         </button>
       </section>
 
       <div v-if="pickerSide" class="exhibition-tier-picker">
+        <h2>选择{{ pickerSide === 'red' ? '红方' : '黑方' }}棋手</h2>
         <button class="exhibition-picker-close" type="button" aria-label="关闭选择" @click="pickerSide = null">×</button>
         <div class="exhibition-tier-list">
           <button v-for="tier in tierOrder" :key="tier" type="button" class="exhibition-tier" @click="chooseTier(tier)">
             <img :src="TIERS[tier].avatar" alt="">
-            <strong>{{ TIERS[tier].name }}</strong>
+            <strong>{{ TIERS[tier].name }}</strong><small>{{ TIERS[tier].level }}</small>
           </button>
         </div>
       </div>
@@ -164,7 +158,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <p v-else class="exhibition-waiting">双方选好档位后，对局会自动开始。</p>
+      <p v-else class="exhibition-waiting">点两侧席位选择棋手，选好后自动开局。</p>
     </template>
   </main>
 </template>
@@ -188,6 +182,7 @@ onBeforeUnmount(() => {
 .exhibition-side strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px/1.25 "Songti SC","SimSun",serif}
 .exhibition-vs{display:grid;place-items:center;min-width:44px;color:#8f6a3b;font:700 18px/1 "Songti SC","SimSun",serif}
 .exhibition-tier-picker{position:relative;margin-bottom:14px;padding:16px 14px 14px;border:1px solid #d8c7aa;border-radius:12px;background:#f8f1e5}
+.exhibition-tier-picker h2{margin:0 0 13px;color:#574536;font:700 16px/1.3 "Songti SC",SimSun,serif}
 .exhibition-picker-close{position:absolute;right:8px;top:7px;width:32px;height:32px;border:0;background:transparent;color:#8b7b67;font-size:24px;line-height:1;cursor:pointer}
 .exhibition-tier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .exhibition-tier-heading strong{font-size:12px;color:#5b4d3e}
@@ -221,4 +216,11 @@ onBeforeUnmount(() => {
 .exhibition-piece text.general{font-size:32px;font-weight:600}
 .exhibition-waiting{margin:12px 0 0;color:#8b7b67;font-size:11px;text-align:center}
 @media(max-width:640px){.exhibition-heading{align-items:flex-start;flex-direction:column}.exhibition-heading p{text-align:left}.exhibition-tier-list{grid-template-columns:repeat(2,minmax(0,1fr))}.exhibition-side strong{font-size:13px}.exhibition-score strong{font-size:20px}}
+.exhibition-tier small{color:#846744}
+.exhibition-side:enabled:hover{border-color:#987246;box-shadow:0 2px 6px #493d3115}
+.exhibition-waiting{color:#6e5b45;font-size:13px}
+@media(max-width:640px){
+  .exhibition-side{flex-direction:column;align-items:center;gap:6px;padding:12px 4px}
+  .exhibition-side strong{max-width:100%}
+}
 </style>

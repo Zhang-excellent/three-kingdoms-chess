@@ -179,20 +179,21 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
       <div class="chess-club-tables">
         <article class="chess-club-table public-table" :class="{ active: publicRoom?.playerCount }">
           <button type="button" class="club-seat wei" :class="{ occupied: playerAt(publicRoom, 'wei') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'wei')" @click="openTableDialog(publicRoom, 'wei', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wei')" :src="avatarAt(publicRoom, 'wei')!" alt=""><template v-else>曹</template></span><span><strong>曹操</strong></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wei')" :src="avatarAt(publicRoom, 'wei')!" alt=""><template v-else>曹</template></span><span><strong>曹操</strong><small v-if="playerAt(publicRoom, 'wei')">{{ playerLabel(publicRoom, 'wei') }}</small></span>
           </button>
           <div class="club-table-center" :class="{ watchable: publicRoom && !publicRoom.joinable }" @click="publicRoom && !publicRoom.joinable && emit('watch', publicRoom.code)">
             <strong>公开房间</strong>
+            <small v-if="publicRoom?.playerCount">{{ phaseLabel(publicRoom.phase) }} · {{ publicRoom.playerCount }}/3</small>
             <div class="club-table-actions">
               <button v-if="publicRoom?.joinable" class="primary-button" :disabled="busy || !online || hasRoom" @click.stop="openTableCenter(publicRoom, 1)">选择席位</button>
               <button class="tool-button" :disabled="busy || !online || hasRoom || !publicRoom" @click.stop="publicRoom && emit('watch', publicRoom.code)">观战</button>
             </div>
           </div>
           <button type="button" class="club-seat shu" :class="{ occupied: playerAt(publicRoom, 'shu') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'shu')" @click="openTableDialog(publicRoom, 'shu', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'shu')" :src="avatarAt(publicRoom, 'shu')!" alt=""><template v-else>刘</template></span><span><strong>刘备</strong></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'shu')" :src="avatarAt(publicRoom, 'shu')!" alt=""><template v-else>刘</template></span><span><strong>刘备</strong><small v-if="playerAt(publicRoom, 'shu')">{{ playerLabel(publicRoom, 'shu') }}</small></span>
           </button>
           <button type="button" class="club-seat wu" :class="{ occupied: playerAt(publicRoom, 'wu') }" :disabled="hasRoom || busy || !online || !!playerAt(publicRoom, 'wu')" @click="openTableDialog(publicRoom, 'wu', 1)">
-            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wu')" :src="avatarAt(publicRoom, 'wu')!" alt=""><template v-else>孙</template></span><span><strong>孙权</strong></span>
+            <span class="club-seat-mark"><img v-if="avatarAt(publicRoom, 'wu')" :src="avatarAt(publicRoom, 'wu')!" alt=""><template v-else>孙</template></span><span><strong>孙权</strong><small v-if="playerAt(publicRoom, 'wu')">{{ playerLabel(publicRoom, 'wu') }}</small></span>
           </button>
         </article>
 
@@ -202,10 +203,11 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
               :disabled="hasRoom || busy || !online || !!playerAt(room, faction) || (!!room && !room.joinable)"
               @click="openTableDialog(room, faction, index + 2)">
               <span class="club-seat-mark"><img v-if="avatarAt(room, faction)" :src="avatarAt(room, faction)!" alt=""><template v-else>{{ PLAYERS[faction].initial }}</template></span>
-              <span><strong>{{ PLAYERS[faction].name }}</strong></span>
+              <span><strong>{{ PLAYERS[faction].name }}</strong><small v-if="playerAt(room, faction)">{{ playerLabel(room, faction) }}</small></span>
             </button>
             <div v-if="faction === 'wei'" class="club-table-center" :class="{ watchable: room && !room.joinable }" @click="room && !room.joinable && emit('watch', room.code)">
-              <strong>{{ room?.code ?? '空桌' }}</strong>
+              <strong>{{ room?.code ?? (index + 2) + ' 号桌' }}</strong>
+              <small v-if="room">{{ phaseLabel(room.phase) }} · {{ room.playerCount }}/3</small>
               <div class="club-table-actions">
                 <button v-if="!room" class="primary-button" :disabled="busy || !online || hasRoom" @click.stop="openTableCenter(null, index + 2)">创建</button>
                 <template v-else>
@@ -389,5 +391,27 @@ watch(effectiveNickname, value => { tableNickname.value = value; });
   .seat-dialog-fields,.seat-dialog-fields.is-create{grid-template-columns:1fr}
   .seat-dialog-actions{grid-template-columns:1fr 1fr}
   .seat-dialog-actions button{width:100%}
+}
+
+.chess-club-table{border-color:#ddceb6;background:#fcf8ef;padding:10px;box-shadow:0 3px 9px #58432708}
+.chess-club-table.empty{opacity:1}
+.chess-club-table.public-table{border-color:#b4955c}
+.chess-club-table .club-table-center{background:#f6e7ca;padding:10px 4px;gap:4px}
+.chess-club-table .club-table-actions button{padding:7px 14px;font-size:12px}
+.chess-club-table .club-table-center>small,.club-seat small{font-size:11px;color:#715e4c}
+.club-seat{--tone:#a44938;justify-content:center;background:#fffdf8;border:1px solid #eadfce;color:var(--tone);gap:12px}
+.club-seat.shu{--tone:#364349}.club-seat.wu{--tone:#2c7155}
+.club-seat:not(.occupied) .club-seat-mark{background:var(--tone);color:#fff7eb;border:0;box-shadow:0 2px 0 #56391140,inset 0 0 0 3px #fff6d854}
+.club-seat:not(:disabled):hover{border-color:var(--tone)}
+.club-seat strong{font-size:15px}
+.club-seat.occupied:disabled{opacity:1}
+@media(max-width:720px){
+  .chess-club-table{grid-template-columns:1fr 1.85fr 1fr 1fr;padding:6px;gap:4px}
+  .club-seat{flex-direction:column;gap:7px;padding:4px 1px}
+  .club-seat strong{font-size:12px}
+  .club-seat small{font-size:9px;max-width:46px}
+  .chess-club-table .club-table-center>strong{font-size:15px}
+  .chess-club-table .club-table-actions{flex-wrap:wrap;justify-content:center}
+  .chess-club-table .club-table-actions button{padding:7px 6px;font-size:11px}
 }
 </style>

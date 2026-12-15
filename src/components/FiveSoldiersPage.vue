@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { io, type Socket } from 'socket.io-client';
+import { computed, ref, watch } from 'vue';
+import { useVariantTables } from '../useVariantTables.ts';
 import {
   FIVE_SOLDIERS_GAME_ID,
   FIVE_SOLDIERS_SESSION_KEY,
@@ -12,54 +12,34 @@ import {
   otherFiveSide,
 } from '../five-soldiers.ts';
 import type {
-  FiveAck,
   FiveGame,
   FiveMoveIntent,
   FivePiece,
   FivePoint,
-  FiveReceipt,
   FiveSide,
   FiveState,
 } from '../five-soldiers.ts';
-import { backendAssetUrl, socketIoConfig } from '../network-config.ts';
-import { appRouteUrl } from '../navigation.ts';
+import { backendAssetUrl } from '../network-config.ts';
 import OtherGameTable from './OtherGameTable.vue';
 
 const props = defineProps<{ accountName: string | null; accountAvatar?: string | null }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
 
-interface SavedSession {
-  reconnectToken: string;
-  playerId: string;
-}
-
-function loadSession(): SavedSession | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(FIVE_SOLDIERS_SESSION_KEY) || 'null') as Partial<SavedSession> | null;
-    return value && typeof value.reconnectToken === 'string' && typeof value.playerId === 'string'
-      ? value as SavedSession : null;
-  } catch { return null; }
-}
-
-const session = ref<SavedSession | null>(loadSession());
-const state = ref<FiveState | null>(null);
-const inspected = ref<FiveState | null>(null);
-const connection = ref<'offline' | 'connecting' | 'online'>('offline');
-const busy = ref(false), error = ref(''), notice = ref('');
+const notice = ref('');
 const guestName = ref(''), pendingSide = ref<FiveSide | null>(null);
 const selectedId = ref<string | null>(null), flipped = ref(false);
 const inviteVisible = ref(false), inviteText = ref('');
 const resignDialog = ref<HTMLDialogElement | null>(null), leaveDialog = ref<HTMLDialogElement | null>(null);
 const seatDialog = ref<HTMLDialogElement | null>(null);
-const watching = ref(false), menuOpen = ref(false);
-let socket: Socket | null = null;
-let resumeAttempt = 0;
+const menuOpen = ref(false);
+const {
+  tableIds, tableStates, table, invitedTable, session, roomState, connection, showTableView, busy, error,
+  selectTable, canSeat, join, emitAck, acceptState, reconnect, openSpectator, returnToTable, leaveForNavigation, inviteUrl,
+} = useVariantTables<FiveState>('five', FIVE_SOLDIERS_GAME_ID, FIVE_SOLDIERS_SESSION_KEY);
 
-const roomState = computed(() => state.value ?? inspected.value);
-const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<FiveGame>(() => roomState.value?.game ?? newFiveGame());
-const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
+const myPlayer = computed(() => roomState.value?.players.find(player => player.id === roomState.value?.selfId) ?? null);
 const mySide = computed(() => myPlayer.value?.side ?? null);
 const isMyTurn = computed(() => game.value.status === 'playing' && !!mySide.value && game.value.turn === mySide.value);
 const selected = computed(() => selectedId.value ? game.value.pieces.find(piece => piece.id === selectedId.value) ?? null : null);
@@ -105,10 +85,6 @@ const playerState = (side: FiveSide) => {
   if (roomState.value?.phase === 'finished') return !game.value.winner ? '和棋' : game.value.winner === side ? '胜利' : '失败';
   return game.value.turn === side ? '行棋中' : '对局中';
 };
-const canSeat = (side: FiveSide) => !session.value && roomState.value?.phase === 'lobby'
-  && roomState.value.players.length < 2 && !sidePlayer(side);
-const canWatchTable = computed(() => !session.value && !watching.value
-  && (roomState.value?.phase === 'playing' || roomState.value?.phase === 'finished'));
 const drawOfferBy = computed(() => roomState.value?.drawOfferBy ?? null);
 const canRespondDraw = computed(() => !!session.value && roomState.value?.phase === 'playing'
   && !!drawOfferBy.value && drawOfferBy.value !== mySide.value);
@@ -119,105 +95,8 @@ const resultText = computed(() => {
   return game.value.winner === mySide.value ? '五兵夺帅，胜局已定。' : '本局落败，可以再来一局。';
 });
 
-function saveSession(receipt: FiveReceipt): boolean {
-  if (!receipt || receipt.gameId !== FIVE_SOLDIERS_GAME_ID || receipt.playerId !== receipt.state.selfId)
-    return false;
-  session.value = { reconnectToken: receipt.reconnectToken, playerId: receipt.playerId };
-  localStorage.setItem(FIVE_SOLDIERS_SESSION_KEY, JSON.stringify(session.value));
-  state.value = receipt.state;
-  inspected.value = receipt.state;
-  selectedId.value = null;
-  flipped.value = receipt.state.players.find(player => player.id === receipt.playerId)?.side === 'black';
-  return true;
-}
-
-function clearSession() {
-  resumeAttempt++;
-  session.value = null;
-  state.value = null;
-  selectedId.value = null;
-  localStorage.removeItem(FIVE_SOLDIERS_SESSION_KEY);
-}
-
-function acceptState(next: FiveState) {
-  if (!next || next.gameId !== FIVE_SOLDIERS_GAME_ID) return;
-  if (session.value && next.selfId === session.value.playerId) {
-    if (state.value && next.version < state.value.version) return;
-    state.value = next;
-    inspected.value = next;
-    return;
-  }
-  if (!session.value && next.selfId === null) inspected.value = next;
-}
-
-function emitAck<T>(event: string, payload: unknown, timeoutMs = 6000): Promise<FiveAck<T>> {
-  return new Promise(resolve => {
-    if (!socket?.connected) {
-      resolve({ ok: false, code: 'OFFLINE', error: '尚未连接服务器，请稍后重试。' });
-      return;
-    }
-    socket.timeout(timeoutMs).emit(event, payload, (timeout: Error | null, ack: FiveAck<T>) => {
-      resolve(timeout ? { ok: false, code: 'TIMEOUT', error: '服务器响应超时，请稍后重试。' } : ack);
-    });
-  });
-}
-
-async function ensureConnected(): Promise<boolean> {
-  openSocket();
-  if (socket?.connected) return true;
-  return new Promise(resolve => {
-    const timer = window.setTimeout(() => resolve(false), 6000);
-    socket?.once('connect', () => { window.clearTimeout(timer); resolve(true); });
-    socket?.once('connect_error', () => { window.clearTimeout(timer); resolve(false); });
-  });
-}
-
-async function recover() {
-  const attempt = ++resumeAttempt;
-  if (session.value) {
-    const saved = session.value;
-    const ack = await emitAck<FiveReceipt>('five:resume', { reconnectToken: saved.reconnectToken });
-    if (attempt !== resumeAttempt || session.value?.reconnectToken !== saved.reconnectToken) return;
-    if (ack.ok) saveSession(ack.data);
-    else if (ack.code === 'SESSION_NOT_FOUND') {
-      clearSession();
-      error.value = '';
-      const inspectedAck = await emitAck<FiveState>('five:watch', {});
-      if (inspectedAck.ok) inspected.value = inspectedAck.data;
-    } else error.value = ack.error;
-    return;
-  }
-  const ack = await emitAck<FiveState>('five:watch', {});
-  if (attempt !== resumeAttempt) return;
-  if (ack.ok) inspected.value = ack.data;
-  else error.value = ack.error;
-}
-
-function openSocket() {
-  if (socket) {
-    if (!socket.connected) socket.connect();
-    return;
-  }
-  connection.value = 'connecting';
-  const config = socketIoConfig();
-  const options = { ...config.options, autoConnect: false, reconnection: true, forceNew: true };
-  socket = config.origin ? io(config.origin, options) : io(options);
-  socket.on('connect', () => {
-    connection.value = 'online';
-    void recover();
-  });
-  socket.on('disconnect', () => { connection.value = 'offline'; });
-  socket.on('connect_error', () => { connection.value = 'offline'; });
-  socket.on('five:state', acceptState);
-  socket.on('five:session-replaced', () => {
-    clearSession();
-    error.value = '席位已在另一页面恢复，本页已停止联机。';
-  });
-  socket.connect();
-}
-
-function openSeat(side: FiveSide) {
-  if (busy.value || !canSeat(side)) return;
+function openSeat(side: FiveSide, id: 1 | 2 = table.value) {
+  if (!selectTable(id) || !canSeat(side)) return;
   if (props.accountName) {
     void joinSeat(side, '');
     return;
@@ -238,25 +117,12 @@ function confirmGuestSeat() {
 }
 
 async function joinSeat(side: FiveSide, nickname: string) {
-  if (busy.value || !canSeat(side)) return;
-  error.value = ''; notice.value = '';
-  if (!await ensureConnected()) {
-    error.value = '暂时无法连接服务器，请稍后重试。';
-    return;
+  error.value = '';
+  notice.value = '';
+  if (await join(side, nickname)) {
+    seatDialog.value?.close();
+    pendingSide.value = null;
   }
-  busy.value = true;
-  try {
-    const ack = await emitAck<FiveReceipt>('five:join', {
-      nickname,
-      side,
-    });
-    if (!ack.ok) error.value = ack.error;
-    else if (!saveSession(ack.data)) error.value = '服务器返回的席位信息不完整。';
-    else {
-      seatDialog.value?.close();
-      pendingSide.value = null;
-    }
-  } finally { busy.value = false; }
 }
 
 async function setReady(ready: boolean) {
@@ -275,7 +141,7 @@ async function move(pieceId: string, to: FivePoint) {
   if (!session.value || busy.value || game.value.status !== 'playing') return;
   const intent: FiveMoveIntent = {
     requestId: `five-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`,
-    version: state.value?.version ?? 0,
+    version: roomState.value?.version ?? 0,
     pieceId,
     to,
   };
@@ -337,18 +203,6 @@ async function rematch() {
   } finally { busy.value = false; }
 }
 
-function openSpectator() {
-  if (!canWatchTable.value) return;
-  watching.value = true;
-  selectedId.value = null;
-}
-
-async function returnToTable(): Promise<void> {
-  if (!session.value) await emitAck('five:unwatch', {});
-  watching.value = false;
-  menuOpen.value = false;
-}
-
 async function requestDraw() {
   if (!session.value || busy.value) return;
   menuOpen.value = false;
@@ -374,28 +228,9 @@ async function respondDraw(accept: boolean) {
   } finally { busy.value = false; }
 }
 
-async function leaveRoom(): Promise<void> {
+async function leaveRoom() {
   leaveDialog.value?.close();
-  const saved = session.value;
-  if (!saved) return;
-  busy.value = true;
-  try {
-    if (connection.value === 'online') await emitAck('five:leave', { reconnectToken: saved.reconnectToken }, 3500);
-  } finally {
-    busy.value = false;
-    clearSession();
-    watching.value = false;
-    menuOpen.value = false;
-    const ack = await emitAck<FiveState>('five:watch', {});
-    if (ack.ok) inspected.value = ack.data;
-  }
-}
-
-async function leaveForNavigation(): Promise<void> {
-  const saved = session.value;
-  if (!saved) return;
-  if (connection.value === 'online') await emitAck('five:leave', { reconnectToken: saved.reconnectToken }, 3500);
-  clearSession();
+  await returnToTable();
 }
 
 function requestLeave() {
@@ -404,7 +239,7 @@ function requestLeave() {
 }
 
 async function copyInvite() {
-  const link = appRouteUrl(location.href, 'five');
+  const link = inviteUrl();
   inviteText.value = link;
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
@@ -428,17 +263,19 @@ watch([() => props.accountName, () => props.accountAvatar], ([name], [previousNa
   if (name || props.accountAvatar !== previousAvatar) {
     guestName.value = '';
     if (name !== previousName || props.accountAvatar !== previousAvatar) {
-      socket?.disconnect();
-      socket?.connect();
+      reconnect();
     }
   }
 });
 
-onMounted(openSocket);
-onBeforeUnmount(() => {
-  socket?.removeAllListeners();
-  socket?.disconnect();
-  socket = null;
+watch(showTableView, visible => {
+  if (!visible) return;
+  selectedId.value = null;
+  inviteVisible.value = false;
+  inviteText.value = '';
+  notice.value = '';
+  menuOpen.value = false;
+  flipped.value = false;
 });
 
 defineExpose({ leaveForNavigation, openSeat });
@@ -453,7 +290,7 @@ defineExpose({ leaveForNavigation, openSeat });
 
     <header class="five-heading">
       <div>
-        <h1>五兵联盟</h1>
+        <h1>五兵联盟<template v-if="!showTableView"> · {{ table }} 号桌</template></h1>
       </div>
     </header>
 
@@ -461,9 +298,13 @@ defineExpose({ leaveForNavigation, openSeat });
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <OtherGameTable v-if="showTableView" title="五兵联盟" eyebrow=""
-      :phase="roomState?.phase ?? 'lobby'" :players="roomState?.players ?? []" :busy="busy || !roomState"
-      minimal @seat="openSeat" @watch="openSpectator" />
+    <div v-if="showTableView" class="variant-tables">
+      <OtherGameTable v-for="id in tableIds" :key="id" :table-id="id" title="五兵联盟"
+        :class="{ 'invited-table': invitedTable === id }"
+        :phase="tableStates[id - 1]?.phase ?? 'lobby'" :players="tableStates[id - 1]?.players ?? []"
+        :busy="busy || connection !== 'online' || !tableStates[id - 1]"
+        @seat="side => openSeat(side, id)" @watch="openSpectator(id)" />
+    </div>
 
     <template v-else>
     <article class="five-table-seat opponent-seat" :class="[topSide, { ready: sidePlayer(topSide)?.ready, active: roomState?.phase === 'playing' && game.turn === topSide }]">
@@ -573,7 +414,7 @@ defineExpose({ leaveForNavigation, openSeat });
     </dialog>
     <dialog ref="seatDialog" class="five-seat-dialog" @cancel.prevent="seatDialog?.close()">
       <form @submit.prevent="confirmGuestSeat">
-        <div class="dialog-heading"><h2>入座 {{ pendingSide ? sideLabel(pendingSide) : '' }}</h2><button class="dialog-close" type="button" aria-label="关闭" @click="seatDialog?.close()">×</button></div>
+        <div class="dialog-heading"><h2>{{ table }} 号桌 · 入座 {{ pendingSide ? sideLabel(pendingSide) : '' }}</h2><button class="dialog-close" type="button" aria-label="关闭" @click="seatDialog?.close()">×</button></div>
         <label>昵称：<input v-model="guestName" maxlength="16" autocomplete="nickname" aria-label="座位昵称"></label>
         <p v-if="error" class="connection-note error" role="alert">{{ error }}</p>
         <div class="dialog-actions"><button class="tool-button" type="button" @click="seatDialog?.close()">取消</button><button class="primary-button" type="submit" :disabled="busy || connection !== 'online'">入座</button></div>

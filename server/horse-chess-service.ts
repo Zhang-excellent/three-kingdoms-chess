@@ -116,6 +116,10 @@ export class HorseChessService {
     return { ok: true, changed: true, ack: { ok: true, data: this.receipt(player) } };
   }
 
+  tableSummary(): HorseState {
+    return this.state(null, false);
+  }
+
   inspect(): HorseAck<HorseState> {
     return { ok: true, data: this.state(null) };
   }
@@ -283,12 +287,12 @@ export class HorseChessService {
 
   disconnect(socketId: string): boolean {
     this.observers.delete(socketId);
+    this.socketAccounts.delete(socketId);
+    this.socketAvatars.delete(socketId);
     const playerId = this.socketPlayers.get(socketId);
     if (!playerId) return false;
     const player = this.players.find(item => item.id === playerId);
     this.socketPlayers.delete(socketId);
-    this.socketAccounts.delete(socketId);
-    this.socketAvatars.delete(socketId);
     if (!player || player.socketId !== socketId) return false;
     player.socketId = null;
     player.online = false;
@@ -363,7 +367,7 @@ export class HorseChessService {
     };
   }
 
-  private state(self: HorsePlayer | null): HorseState {
+  private state(self: HorsePlayer | null, includeGame = true): HorseState {
     const players: HorsePlayerView[] = this.players.map(player => ({
       id: player.id,
       nickname: player.nickname,
@@ -380,7 +384,7 @@ export class HorseChessService {
       version: this.version,
       round: this.round,
       players,
-      game: this.game ? structuredClone(this.game) : null,
+      game: includeGame && this.game ? structuredClone(this.game) : null,
       drawOfferBy: this.drawOfferBy,
       selfId: self?.id ?? null,
     };

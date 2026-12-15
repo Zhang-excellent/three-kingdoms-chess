@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import {
   PikafishEngineClient,
   PikafishError,
@@ -10,25 +10,10 @@ import {
 import type { PikafishConfig } from '../server/pikafish-engine.ts';
 
 const fixture = fileURLToPath(new URL('./fixtures/fake-pikafish.mjs', import.meta.url));
-const baseConfig = (overrides: Partial<PikafishConfig> = {}): PikafishConfig => ({
+const baseConfig = (overrides: Partial<PikafishConfig> = {}, env: NodeJS.ProcessEnv = {}): PikafishConfig => ({
+  ...pikafishConfigFromEnv(env),
   executablePath: process.execPath,
-  evalFile: '',
   args: [fixture],
-  threads: 1,
-  hashMb: 16,
-  moveTimeMs: 100,
-  trainingDepth: 12,
-  trainingMultiPv: 3,
-  trainingMaxLossCp: 50,
-  beginnerDepth: 8,
-  beginnerMultiPv: 3,
-  beginnerMaxLossCp: 300,
-  noviceDepth: 4,
-  noviceMultiPv: 4,
-  noviceMaxLossCp: 350,
-  noviceOpeningPlies: 20,
-  searchTimeoutMs: 1_000,
-  startupTimeoutMs: 3_000,
   maxQueue: 0,
   ...overrides,
 });
@@ -40,6 +25,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
     PIKAFISH_THREADS: '8',
     PIKAFISH_HASH_MB: '8',
     PIKAFISH_MOVE_TIME_MS: '20',
+    PIKAFISH_MASTER_MOVE_TIME_MS: '20000',
     PIKAFISH_SEARCH_TIMEOUT_MS: '20',
     PIKAFISH_MAX_QUEUE: '99',
   });
@@ -48,6 +34,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.threads, 1);
   assert.equal(config.hashMb, 64);
   assert.equal(config.moveTimeMs, 800);
+  assert.equal(config.masterMoveTimeMs, 5_000);
   assert.equal(config.trainingDepth, 12);
   assert.equal(config.trainingMultiPv, 3);
   assert.equal(config.trainingMaxLossCp, 50);
@@ -62,8 +49,48 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.maxQueue, 2);
 });
 
+test('Pikafish uses five seconds only for human-vs-master searches on an existing 800 ms installation', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: { FAKE_PIKAFISH_EXPECT_GO: [
+      'go movetime 5000', 'go movetime 800', 'go movetime 800',
+      'go depth 12', 'go depth 8', 'go depth 8', 'go depth 4',
+    ].join(',') },
+  }, { PIKAFISH_MOVE_TIME_MS: '800' }));
+  const position = { initialFen: 'fen', moves: [] };
+  try {
+    assert.equal(await engine.bestMove(position, 'master'), 'h2e2');
+    assert.equal(await engine.bestMove({ ...position, exhibition: true }, 'master'), 'h2e2');
+    assert.equal((await engine.evaluate(position)).cp, 20);
+    for (const tier of ['training', 'beginner', 'novice'] as const)
+      assert.equal(await engine.bestMove(position, tier), 'h2e2');
+    assert.equal(await engine.bestMove({ ...position, moves: Array(20).fill('h2e2') }, 'novice'), 'h2e2');
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('a short legacy search timeout cannot cut off a configured human master search', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: { FAKE_PIKAFISH_EXPECT_GO: 'go movetime 600', FAKE_PIKAFISH_DELAY_MS: '400' },
+  }, {
+    PIKAFISH_MASTER_MOVE_TIME_MS: '600',
+    PIKAFISH_SEARCH_TIMEOUT_MS: '200',
+  }));
+  try {
+    assert.equal(await engine.bestMove({ initialFen: 'fen', moves: [] }), 'h2e2');
+  } finally {
+    engine.dispose();
+  }
+});
+
 test('Pikafish adapter performs UCI handshake and returns bestmove', async () => {
-  const engine = new PikafishEngineClient(baseConfig({ env: { FAKE_PIKAFISH_MOVE: 'b2b3' } }));
+  const engine = new PikafishEngineClient(baseConfig({
+    evalFile: process.execPath,
+    env: {
+      FAKE_PIKAFISH_MOVE: 'b2b3',
+      FAKE_PIKAFISH_EXPECT_EVAL: process.platform === 'win32' ? basename(process.execPath) : process.execPath,
+    },
+  }));
   try {
     assert.equal(engine.configured, true);
     assert.deepEqual(await engine.uciOptions(), ['evalfile', 'hash', 'threads']);
@@ -83,11 +110,10 @@ test('Pikafish adapter performs UCI handshake and returns bestmove', async () =>
 test('Pikafish adapter times out, recycles the process and rejects a second concurrent job', async () => {
   const engine = new PikafishEngineClient(baseConfig({
     env: { FAKE_PIKAFISH_HANG: '1' },
-    moveTimeMs: 100,
     searchTimeoutMs: 250,
   }));
   try {
-    const first = engine.bestMove({ initialFen: 'fen', moves: [] });
+    const first = engine.bestMove({ initialFen: 'fen', moves: [] }, 'training');
     await assert.rejects(
       engine.bestMove({ initialFen: 'fen', moves: [] }),
       (error: unknown) => error instanceof PikafishError && error.code === 'BUSY',

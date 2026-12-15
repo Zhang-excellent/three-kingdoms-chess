@@ -26,7 +26,8 @@ import { backendAssetUrl, socketIoConfig } from '../network-config.ts';
 import { appRouteUrl } from '../navigation.ts';
 import { ChineseMoveSoundTracker, GameAudio, loadAudioSettings } from '../audio.ts';
 import type { AudioSettings } from '../audio.ts';
-import ChineseTableRow from './ChineseTableRow.vue';
+import OtherGameTable from './OtherGameTable.vue';
+import { opponents, tierOrder } from '../chinese-opponents.ts';
 import ChineseExhibitionPanel from './ChineseExhibitionPanel.vue';
 
 const props = defineProps<{
@@ -36,14 +37,15 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ other: [] }>();
 const guestAvatar = 'images/guest-avatar.svg';
-const ENGINE_MASTER_NAME = '东邪-黄药师';
-const ENGINE_TRAINING_NAME = '长春子-丘处机';
-const ENGINE_BEGINNER_NAME = '尹志平';
-const ENGINE_NOVICE_NAME = '郭啸天';
-const ENGINE_MASTER_AVATAR = 'images/huang-yaoshi.png';
-const ENGINE_TRAINING_AVATAR = 'images/qiuchuji.png';
-const ENGINE_BEGINNER_AVATAR = 'images/yin-zhiping.png';
-const ENGINE_NOVICE_AVATAR = 'images/guo-xiaotian-weak.png';
+
+// The server keeps the engine separate from the human players.
+function tablePlayers(snapshot: ChineseState | null) {
+  if (!snapshot?.engineSide) return snapshot?.players ?? [];
+  const engine = opponents[snapshot.engineTier ?? 'master'];
+  return [...snapshot.players, {
+    side: snapshot.engineSide, nickname: engine.name, avatar: engine.avatar, ready: true,
+  }];
+}
 
 interface SavedSession { reconnectToken: string; playerId: string }
 type ChineseTable = 1 | 2;
@@ -88,12 +90,8 @@ let resumeAttempt = 0;
 
 const roomState = computed(() => state.value ?? inspected.value);
 const engineTier = computed<ChineseEngineTier>(() => roomState.value?.engineTier ?? 'master');
-const engineDisplayName = computed(() => engineTier.value === 'novice' ? ENGINE_NOVICE_NAME
-  : engineTier.value === 'beginner' ? ENGINE_BEGINNER_NAME
-    : engineTier.value === 'training' ? ENGINE_TRAINING_NAME : ENGINE_MASTER_NAME);
-const engineAvatar = computed(() => engineTier.value === 'novice' ? ENGINE_NOVICE_AVATAR
-  : engineTier.value === 'beginner' ? ENGINE_BEGINNER_AVATAR
-    : engineTier.value === 'training' ? ENGINE_TRAINING_AVATAR : ENGINE_MASTER_AVATAR);
+const engineDisplayName = computed(() => opponents[engineTier.value].name);
+const engineAvatar = computed(() => opponents[engineTier.value].avatar);
 const showTableView = computed(() => !session.value && !watching.value);
 const game = computed<ChineseGame>(() => roomState.value?.game ?? newChineseGame());
 const myPlayer = computed(() => state.value?.players.find(player => player.id === state.value?.selfId) ?? null);
@@ -175,7 +173,7 @@ const playerState = (side: ChineseSide) => {
   return game.value.turn === side ? '行棋中' : '对局中';
 };
 const canSeat = (side: ChineseSide) => !session.value && roomState.value?.phase === 'lobby'
-  && roomState.value.players.length < 2 && !sidePlayer(side);
+  && roomState.value.players.length < 2 && !sidePlayer(side) && !engineOn(side);
 const canWatchTable = computed(() => !session.value && !watching.value
   && (roomState.value?.phase === 'playing' || roomState.value?.phase === 'finished'));
 const drawOfferBy = computed(() => roomState.value?.drawOfferBy ?? null);
@@ -552,6 +550,7 @@ async function requestDraw() {
     const ack = await emitAck<{ state: ChineseState }>(
       engineGame ? 'chinese:engine-draw-offer' : 'chinese:draw-offer',
       { reconnectToken: session.value.reconnectToken },
+      engineGame ? 20_000 : 6000,
     );
     if (!ack.ok) {
       if (engineGame) showBoardNotice(ack.error);
@@ -605,7 +604,9 @@ function requestLeave() {
 }
 
 async function copyInvite() {
-  const link = appRouteUrl(location.href, 'chinese');
+  const invite = new URL(appRouteUrl(location.href, 'chinese'));
+  invite.searchParams.set('table', String(table.value));
+  const link = invite.href;
   inviteText.value = link;
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
@@ -662,21 +663,28 @@ defineExpose({ leaveForNavigation, openSeat });
 
 <template>
   <main class="chinese-page" :data-connection="connection">
-    <div class="chinese-page-nav"><button class="plain-button" type="button" @click="emit('other')">← 其他玩法</button><span v-if="myPlayer" class="chinese-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span></div>
-    <header class="chinese-heading"><div><h1>中国象棋</h1></div></header>
+    <div v-if="!showExhibition" class="chinese-page-nav"><button class="plain-button" type="button" @click="emit('other')">← 其他玩法</button><span v-if="myPlayer" class="chinese-side-chip" :class="myPlayer.side">{{ sideLabel(myPlayer.side) }}</span></div>
+    <header v-if="!showExhibition" class="chinese-heading">
+      <div><h1>中国象棋</h1></div>
+      <span v-if="showTableView" class="engine-guide">入座后，点对面空位可选人机对手</span>
+    </header>
     <p v-if="connection !== 'online'" class="connection-note" :class="{ error: !!error }">{{ error || '正在连接棋桌…' }}</p>
     <p v-else-if="error" class="connection-note error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="connection-note" role="status">{{ notice }}</p>
 
-    <div v-if="showTableView && !showExhibition" class="chinese-tables-grid">
-      <ChineseTableRow v-for="(snapshot, index) in tableStates" :key="index"
-        :number="index + 1" :phase="snapshot?.phase ?? 'lobby'" :players="snapshot?.players ?? []"
-        :busy="busy || !snapshot"
+    <div v-if="showTableView && !showExhibition" class="chinese-tables-grid variant-tables">
+      <OtherGameTable v-for="(snapshot, index) in tableStates" :key="index"
+        class="chinese-table-row" title="中国象棋" :table-id="index + 1"
+        :phase="snapshot?.phase ?? 'lobby'" :players="tablePlayers(snapshot)"
+        :busy="busy || !snapshot || connection !== 'online'"
         @seat="side => chooseTableSeat(tableNumber(index), side)"
         @watch="chooseTableWatch(tableNumber(index))" />
       <button class="software-battle-entry" type="button" @click="showExhibition = true">
-        <span class="software-battle-seal" aria-hidden="true">AI</span>
-        <span class="software-battle-copy"><strong>软件大战 · 观战</strong></span>
+        <span class="duel-portraits" aria-hidden="true">
+          <img :src="opponents.master.avatar" alt=""><img :src="opponents.training.avatar" alt="">
+        </span>
+        <span class="software-battle-copy"><strong>软件大战 · 观战</strong><small>任选两名棋手，观看自动对弈</small></span>
+        <svg viewBox="0 0 28 20" width="28" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 10H26L17 2m9 8-9 8"/></svg>
       </button>
     </div>
 
@@ -690,7 +698,7 @@ defineExpose({ leaveForNavigation, openSeat });
         <template v-else-if="engineOn(topSide)">鱼</template>
         <template v-else>?</template>
       </span>
-      <span class="chinese-seat-copy"><strong>{{ seatName(topSide) }}</strong><small>{{ seatSubtitle(topSide) }}</small></span>
+      <span class="chinese-seat-copy"><strong>{{ seatName(topSide) }}</strong><small>{{ canManageSeat(topSide) && !engineOn(topSide) ? '点击选择人机对手' : seatSubtitle(topSide) }}</small></span>
       <em>{{ playerState(topSide) }}</em>
     </button>
 
@@ -793,28 +801,11 @@ defineExpose({ leaveForNavigation, openSeat });
         <div><strong>{{ engineDisplayName }}</strong><small>{{ sideLabel(engineDialogSide) }}</small></div>
       </div>
       <template v-else>
-      <button type="button" class="engine-choice" data-tier="master" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
-        @click="selectEngineOpponent('master')">
-        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_MASTER_AVATAR" alt=""></span>
-        <span><strong>{{ ENGINE_MASTER_NAME }}</strong></span>
-        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
-      </button>
-      <button type="button" class="engine-choice training" data-tier="training" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
-        @click="selectEngineOpponent('training')">
-        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_TRAINING_AVATAR" alt=""></span>
-        <span><strong>{{ ENGINE_TRAINING_NAME }}</strong></span>
-        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
-      </button>
-      <button type="button" class="engine-choice beginner" data-tier="beginner" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
-        @click="selectEngineOpponent('beginner')">
-        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_BEGINNER_AVATAR" alt=""></span>
-        <span><strong>{{ ENGINE_BEGINNER_NAME }}</strong></span>
-        <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
-      </button>
-      <button type="button" class="engine-choice novice" data-tier="novice" :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
-        @click="selectEngineOpponent('novice')">
-        <span class="engine-fish-mark" aria-hidden="true"><img :src="ENGINE_NOVICE_AVATAR" alt=""></span>
-        <span><strong>{{ ENGINE_NOVICE_NAME }}</strong></span>
+      <button v-for="tier in tierOrder" :key="tier" type="button" class="engine-choice" :data-tier="tier"
+        :disabled="busy || connection !== 'online' || !!(engineDialogSide && sidePlayer(engineDialogSide))"
+        @click="selectEngineOpponent(tier)">
+        <span class="engine-fish-mark" aria-hidden="true"><img :src="opponents[tier].avatar" alt=""></span>
+        <span><strong>{{ opponents[tier].name }}</strong><small>{{ opponents[tier].level }}{{ tier === 'master' ? ' · 每步约 5 秒' : '' }}</small></span>
         <em>{{ engineDialogSide && sidePlayer(engineDialogSide) ? '席位已被真人占用' : '选择' }}</em>
       </button>
       </template>
@@ -850,12 +841,27 @@ defineExpose({ leaveForNavigation, openSeat });
 .board-result-card small{color:#7e6b54;font-size:12px;line-height:1.7}
 .board-result-card .primary-button{margin-top:8px;min-height:44px;padding:0 24px}
 @media(max-width:640px){.board-center-notice{width:min(88%,360px);padding:12px 16px;font-size:14px}.board-result-card{width:min(300px,92%);padding:20px 18px}.board-result-card strong{font-size:26px}}
-.chinese-tables-grid{display:grid;gap:16px;width:min(760px,100%);margin:0 auto}
-.software-battle-entry{display:flex;align-items:center;gap:14px;width:100%;padding:13px 16px;border:1px solid #b6a080;border-radius:12px;background:linear-gradient(145deg,#fffdf8,#f4ead8);color:#4f4438;text-align:left;box-shadow:0 10px 24px #59432310}
-.software-battle-entry:hover{border-color:#9d7742;background:#fff8e9}
-.software-battle-seal{display:grid;place-items:center;width:42px;height:46px;flex:0 0 42px;border:1px solid #6e5430;border-radius:6px;background:#9b7338;color:#fff8e9;font:700 15px/1 "STKaiti","KaiTi",serif}
-.software-battle-copy{display:grid;gap:3px;flex:1;min-width:0}
-.software-battle-copy strong{font:700 16px/1.2 "Songti SC","SimSun",serif}
-.software-battle-copy small{color:#8b7b67;font-size:10px}
-.software-battle-entry em{color:#9b7441;font-size:12px;font-style:normal;white-space:nowrap}
+.engine-guide{font-size:13px;color:#75624c;line-height:1.6}
+.software-battle-entry{
+  display:flex;align-items:center;gap:22px;padding:17px 28px;border-radius:15px;text-align:left;
+  color:#ffe8b9;background:radial-gradient(ellipse at 70% 150%,#42665b,transparent 62%),linear-gradient(115deg,#1c3a35,#253b39);
+  box-shadow:0 6px 14px #23362f17,inset 0 0 0 5px #ffffff08;
+  border:1px solid #18322e;transition:box-shadow .18s,transform .18s;
+}
+.software-battle-entry:hover{transform:translateY(-2px);box-shadow:0 7px 20px #23362f2a}
+.duel-portraits{display:flex;align-items:center}
+.duel-portraits img{width:54px;height:54px;border:2px solid #dbc08b;border-radius:50%;object-fit:cover;background:#f6eddd}
+.duel-portraits img+img{margin-left:-13px}
+.software-battle-copy{display:grid;gap:5px;flex:1}
+.software-battle-copy strong{font:700 21px/1.3 "Songti SC",SimSun,serif;letter-spacing:2px}
+.software-battle-copy small{font-size:12px;color:#d6e2d6}
+.engine-seat-dialog .engine-choice small{display:block;margin-top:4px;color:#765d43;font-size:12px}
+@media(max-width:640px){
+  .engine-guide{display:block;margin-top:7px;font-size:12px}
+  .software-battle-entry{gap:13px;padding:15px 13px}
+  .duel-portraits img{width:40px;height:40px}
+  .software-battle-copy strong{font-size:17px;letter-spacing:.5px}
+  .software-battle-copy small{font-size:11px}
+  .software-battle-entry svg{width:18px}
+}
 </style>

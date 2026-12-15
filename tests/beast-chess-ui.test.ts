@@ -15,7 +15,7 @@ const { default: BeastChessPage } = await import(componentPath);
 
 after(async () => {
   GlobalRegistrator.unregister();
-  server.beast.dispose();
+  for (const table of server.beastTables) table.dispose();
   await new Promise<void>(resolve => server.io.close(() => resolve()));
   server.authService.close();
 });
@@ -38,8 +38,7 @@ async function enterGuestSeat(
     () => !(wrapper.get(seatSelector).element as HTMLButtonElement).disabled,
     `${seatSelector} did not become available`,
   );
-  const side = seatSelector.endsWith('.red') ? 'red' : 'black';
-  (wrapper.vm as unknown as { openSeat: (side: 'red' | 'black') => void }).openSeat(side);
+  await wrapper.get(seatSelector).trigger('click');
   const dialog = wrapper.get('.beast-seat-dialog').element as HTMLDialogElement;
   await waitUntil(() => dialog.open, 'Beast Chess seat dialog did not open');
   await wrapper.get('.beast-seat-dialog input').setValue(nickname);
@@ -48,13 +47,13 @@ async function enterGuestSeat(
     && wrapper.text().includes(nickname), `${nickname} did not enter the board`);
 }
 
-test('Beast Chess joins one table by seat, starts after both ready, moves in sync and stays read-only for visitors', async t => {
+test('Beast Chess joins a table by seat, starts after both ready, moves in sync and stays read-only for visitors', async t => {
   localStorage.removeItem(BEAST_CHESS_SESSION_KEY);
   const lower = mount(BeastChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => lower.unmount());
-  assert.equal(lower.findAll('.game-table-seat').length, 2);
+  assert.equal(lower.findAll('.game-table-seat').length, 4);
   assert.equal(lower.findAll('.beast-piece').length, 0);
-  assert.match(lower.get('.game-table-center').text(), /斗兽棋/);
+  assert.deepEqual(lower.findAll('.table-number').map(node => node.text()), ['1 号桌', '2 号桌']);
 
   await waitUntil(() => lower.get('.beast-page').attributes('data-connection') === 'online', 'lower did not connect');
   await enterGuestSeat(lower, '.game-table-seat.red', '斗兽下方');
@@ -142,4 +141,34 @@ test('Beast Chess joins one table by seat, starts after both ready, moves in syn
   await (upper.vm as unknown as LeaveForNavigation).leaveForNavigation();
   await (lower.vm as unknown as LeaveForNavigation).leaveForNavigation();
   assert.equal(localStorage.getItem(BEAST_CHESS_SESSION_KEY), null);
+});
+
+test('BeastChess table 2 restores its seat without overwriting table 1', async t => {
+  const firstKey = BEAST_CHESS_SESSION_KEY;
+  const secondKey = firstKey + ':table2';
+  localStorage.removeItem(firstKey);
+  localStorage.removeItem(secondKey);
+  window.history.replaceState(null, '', origin + '/?table=2');
+  const options = { attachTo: document.body, props: { accountName: null } };
+  let page = mount(BeastChessPage, options);
+  t.after(() => {
+    page.unmount();
+    localStorage.removeItem(secondKey);
+    window.history.replaceState(null, '', origin);
+  });
+  const seat = '[data-table-id="2"] .game-table-seat.red';
+  await waitUntil(() => !page.get(seat).element.hasAttribute('disabled'), 'table 2 not available');
+  assert.equal(page.get('.invited-table').attributes('data-table-id'), '2');
+  await page.get(seat).trigger('click');
+  await page.get('.beast-seat-dialog input').setValue('二桌棋友');
+  await page.get('.beast-seat-dialog form').trigger('submit');
+  await waitUntil(() => !!localStorage.getItem(secondKey) && page.find('.self-seat').exists(), 'table 2 did not join');
+  assert.equal(localStorage.getItem(firstKey), null);
+  const player = JSON.parse(localStorage.getItem(secondKey)!).playerId;
+  page.unmount();
+  page = mount(BeastChessPage, options);
+  await waitUntil(() => page.find('.self-seat').exists() && page.get('.self-seat').text().includes('二桌棋友'), 'table 2 not restored');
+  assert.equal(JSON.parse(localStorage.getItem(secondKey)!).playerId, player);
+  await (page.vm as unknown as { leaveForNavigation(): Promise<void> }).leaveForNavigation();
+  assert.equal(localStorage.getItem(secondKey), null);
 });

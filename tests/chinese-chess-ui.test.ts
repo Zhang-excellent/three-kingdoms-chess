@@ -16,7 +16,7 @@ const { default: ChineseChessPage } = await import(componentPath);
 after(async () => {
   localStorage.clear();
   GlobalRegistrator.unregister();
-  server.chinese.dispose();
+  for (const table of server.chineseTables) table.dispose();
   await new Promise<void>(resolve => server.io.close(() => resolve()));
   server.authService.close();
 });
@@ -49,14 +49,17 @@ async function enterGuestSeat(
     && wrapper.text().includes(nickname), `${nickname} did not enter the board`);
 }
 
-test('Chinese chess opens as one table, seats players by avatar, starts after both ready, and stays read-only for visitors', async t => {
+test('Chinese chess opens on two tables, seats players by avatar, starts after both ready, and stays read-only for visitors', async t => {
   localStorage.removeItem(CHINESE_CHESS_SESSION_KEY);
   const red = mount(ChineseChessPage, { attachTo: document.body, props: { accountName: null } });
   t.after(() => red.unmount());
 
   assert.equal(red.findAll('.game-table-seat').length, 4);
   assert.equal(red.findAll('.chinese-piece').length, 0);
-  assert.match(red.get('.game-table-center').text(), /1|2/);
+  assert.deepEqual(red.findAll('.table-number').map(node => node.text()), ['1 号桌', '2 号桌']);
+  assert.match(red.get('.engine-guide').text(), /人机对手/);
+  assert.match(red.get('.software-battle-entry').text(), /软件大战/);
+  assert.match(red.get('.game-table-seat.red').text(), /红方入座/);
 
   await waitUntil(() => red.get('.chinese-page').attributes('data-connection') === 'online', `red did not connect: ${red.text()}`);
   await waitUntil(() => !(red.get('.game-table-seat.red').element as HTMLButtonElement).disabled, 'red table seat did not become available');
@@ -122,4 +125,35 @@ test('Chinese chess opens as one table, seats players by avatar, starts after bo
   await (black.vm as unknown as LeaveForNavigation).leaveForNavigation();
   await (red.vm as unknown as LeaveForNavigation).leaveForNavigation();
   assert.equal(localStorage.getItem(CHINESE_CHESS_SESSION_KEY), null);
+});
+
+test('Chinese table two invite, refresh and leave stay on table two', async t => {
+  const secondKey = CHINESE_CHESS_SESSION_KEY + ':table2';
+  const options = { attachTo: document.body, props: { accountName: null } };
+  window.history.replaceState(null, '', origin + '/?mode=chinese-chess');
+  let page = mount(ChineseChessPage, options);
+  t.after(() => {
+    page.unmount();
+    window.history.replaceState(null, '', origin);
+  });
+  const seat = '[data-table-id="2"] .game-table-seat.black';
+  await waitUntil(() => !page.get(seat).element.hasAttribute('disabled'), 'table 2 not ready');
+  await page.get(seat).trigger('click');
+  await waitUntil(() => (page.get('.chinese-seat-dialog').element as HTMLDialogElement).open, 'missing dialog');
+  await page.get('.chinese-seat-dialog input').setValue('二桌黑方');
+  await page.get('.chinese-seat-dialog form').trigger('submit');
+  await waitUntil(() => !!localStorage.getItem(secondKey) && page.find('.self-seat').exists(), 'missing seat');
+  assert.equal(localStorage.getItem(CHINESE_CHESS_SESSION_KEY), null);
+  const invite = page.findAll('button').find(button => button.text() === '邀请好友');
+  assert.ok(invite);
+  await invite.trigger('click');
+  await waitUntil(() => page.find('.chinese-invite-text').exists(), 'missing invitation');
+  const url = new URL((page.get('.chinese-invite-text').element as HTMLTextAreaElement).value);
+  assert.equal(url.searchParams.get('mode'), 'chinese-chess');
+  assert.equal(url.searchParams.get('table'), '2');
+  page.unmount();
+  page = mount(ChineseChessPage, options);
+  await waitUntil(() => page.find('.self-seat').exists() && page.get('.self-seat').text().includes('二桌黑方'), 'table 2 did not restore');
+  await (page.vm as unknown as { leaveForNavigation(): Promise<void> }).leaveForNavigation();
+  assert.equal(localStorage.getItem(secondKey), null);
 });
