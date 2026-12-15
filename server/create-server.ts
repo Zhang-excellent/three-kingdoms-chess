@@ -13,6 +13,7 @@ import { BeastChessService } from './beast-chess-service.ts';
 import { MistChessService } from './mist-chess-service.ts';
 import { PikafishEngineClient, pikafishConfigFromEnv } from './pikafish-engine.ts';
 import type { ChineseEngineClient } from './pikafish-engine.ts';
+import { ChineseOpeningBookEngine, loadOpeningBook } from './chinese-opening-book.ts';
 import { AuthService, type AuthFailure, type AuthResult } from './auth-service.ts';
 import { REMEMBER_SESSION_SECONDS } from '../src/auth.ts';
 import type { AuthUser } from '../src/auth.ts';
@@ -37,6 +38,8 @@ export interface OnlineServerOptions {
   cookieSecure?: boolean;
   now?: () => number;
   chineseEngine?: ChineseEngineClient;
+  chineseTopEngine?: ChineseEngineClient;
+  chineseEngineMinDelayMs?: number;
   chineseExhibitionEngine?: ChineseEngineClient;
 }
 
@@ -148,10 +151,23 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   const horseTables = TABLE_NUMBERS.map(() => new HorseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('horse:state', item.state);
   }, 60_000, now));
-  const pikafish = options.chineseEngine ?? new PikafishEngineClient(pikafishConfigFromEnv());
+  const pikafishConfig = pikafishConfigFromEnv();
+  const pikafish = options.chineseEngine ?? new PikafishEngineClient({ ...pikafishConfig, ponder: false });
+  const topEngineClient = options.chineseTopEngine ?? options.chineseEngine ?? new PikafishEngineClient({
+    ...pikafishConfig,
+    threads: pikafishConfig.grandmasterThreads,
+    hashMb: pikafishConfig.grandmasterHashMb,
+    moveTimeMs: pikafishConfig.grandmasterMoveTimeMs,
+    ponder: pikafishConfig.ponder,
+  });
+  const topPikafish = options.chineseTopEngine || options.chineseEngine
+    ? topEngineClient
+    : new ChineseOpeningBookEngine(topEngineClient, loadOpeningBook());
+  const engineMinDelayMs = options.chineseEngineMinDelayMs
+    ?? (options.chineseEngine || options.chineseTopEngine ? 0 : 1_000);
   const chineseTables = ([1, 2] as const).map(table => new ChineseChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:state', item.state);
-  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record), table));
+  }, 60_000, now, pikafish, record => authService.saveCompletedChineseGame(record), table, topPikafish, engineMinDelayMs));
   const chinese = chineseTables[0];
   const chineseFor = (value: unknown): ChineseChessService =>
     value === 2 || value === '2' ? chineseTables[1] : chineseTables[0];
@@ -160,10 +176,10 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
   };
   const exhibitionEngine = options.chineseExhibitionEngine
     ?? options.chineseEngine
-    ?? new PikafishEngineClient(pikafishConfigFromEnv());
+    ?? new PikafishEngineClient({ ...pikafishConfig, ponder: false });
   const chineseExhibition = new ChineseExhibitionService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('chinese:exhibition-state', item.state);
-  }, exhibitionEngine);
+  }, exhibitionEngine, undefined, topPikafish);
   const mistTables = TABLE_NUMBERS.map(() => new MistChessService(service => {
     for (const item of service.views()) io.to(item.socketId).emit('mist:state', item.state);
   }, 60_000, now, record => authService.saveCompletedMistGame(record)));
@@ -612,7 +628,7 @@ export function createOnlineServer(options: OnlineServerOptions = {}) {
         done({ ok: false, code: 'INVALID_SIDE', error: '请选择红方或黑方。' });
         return;
       }
-      if (tier !== 'master' && tier !== 'training' && tier !== 'beginner' && tier !== 'novice') {
+      if (tier !== 'grandmaster' && tier !== 'master' && tier !== 'training' && tier !== 'beginner' && tier !== 'novice') {
         done({ ok: false, code: 'INVALID_TIER', error: '请选择正确的软件档位。' });
         return;
       }

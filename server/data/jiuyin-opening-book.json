@@ -1,0 +1,70 @@
+{
+  "name": "九阴真经",
+  "version": 1,
+  "description": "王重阳开局库：红黑各一路皮卡鱼最佳着主线；对手偏离或库走完后交由皮卡鱼计算。",
+  "engine": "Pikafish / 800ms / MultiPV 4",
+  "generatedAt": "2026-12-14T14:42:31.621Z",
+  "maxPlies": 24,
+  "lines": [
+    {
+      "wangSide": "red",
+      "moves": [
+        "c3c4",
+        "b7c7",
+        "h2e2",
+        "c9e7",
+        "c0a2",
+        "g6g5",
+        "h0g2",
+        "h9g7",
+        "b2d2",
+        "b9d8",
+        "b0c2",
+        "a9b9",
+        "c2d4",
+        "b9b8",
+        "i0i1",
+        "h7h3",
+        "a0a1",
+        "i9h9",
+        "a1d1",
+        "c7b7",
+        "i1h1",
+        "b7b3",
+        "d1b1",
+        "h9h4"
+      ],
+      "weight": 1
+    },
+    {
+      "wangSide": "black",
+      "moves": [
+        "g3g4",
+        "h7g7",
+        "b2e2",
+        "g9e7",
+        "g0i2",
+        "h9f8",
+        "h2f2",
+        "i9h9",
+        "h0g2",
+        "b9c7",
+        "g2f4",
+        "a9a8",
+        "b0c2",
+        "a8d8",
+        "a0b0",
+        "d8d4",
+        "e3e4",
+        "d4e4",
+        "f4g2",
+        "b7a7",
+        "f2f1",
+        "e4e5",
+        "c2e3",
+        "e5h5"
+      ],
+      "weight": 1
+    }
+  ]
+}

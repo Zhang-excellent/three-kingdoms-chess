@@ -259,13 +259,37 @@ test('Chinese chess engine seat claims atomically and can switch back before pla
     assert.equal(competing.ok, false);
     if (competing.ack.ok) return;
     assert.equal(competing.ack.code, 'SIDE_TAKEN');
-    assert.match(competing.ack.error, /东邪-黄药师/);
+    assert.match(competing.ack.error, /电脑/);
 
     const removed = service.removeEngine(human.ack.data.reconnectToken, 'human-red');
     assert.equal(removed.ok, true);
     if (!removed.ack.ok) return;
     assert.equal(removed.ack.data.state.engineSide, null);
     assert.equal(service.join('真人黑', 'black', 'other-human').ok, true);
+  } finally { service.dispose(); }
+});
+
+test('training tiers keep a minimum visible thinking delay before moving', async () => {
+  const engine = new FakeEngine();
+  engine.reply('h2e2');
+  const service = new ChineseChessService(() => undefined, 60_000, Date.now, engine, undefined, 1, null, 180);
+  try {
+    const human = service.join('节奏黑', 'black', 'paced-human');
+    if (!human.ok || !human.ack.ok) assert.fail('human join failed');
+    const selected = service.selectEngine(human.ack.data.reconnectToken, 'red', 'paced-human', 'training');
+    assert.equal(selected.ok, true);
+    const startedAt = Date.now();
+    const started = service.setReady(human.ack.data.reconnectToken, true, 'paced-human');
+    assert.equal(started.ok, true);
+    await new Promise(resolve => setTimeout(resolve, 70));
+    const waiting = service.inspect();
+    assert.equal(waiting.ok && waiting.data.engineThinking, true);
+    assert.equal(waiting.ok && waiting.data.game?.history.length, 0);
+    await waitUntil(() => {
+      const state = service.inspect();
+      return state.ok && state.data.game?.history.length === 1;
+    }, 'training engine did not move after the visible delay', 1_500);
+    assert.ok(Date.now() - startedAt >= 150);
   } finally { service.dispose(); }
 });
 

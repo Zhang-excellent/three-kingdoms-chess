@@ -371,7 +371,7 @@ async function checkLobbies(devtools) {
         await clickSelector(devtools, page, '.software-battle-entry');
         await waitFor(devtools, page, "document.querySelector('.exhibition-side.red')", '软件大战选手');
         await clickSelector(devtools, page, '.exhibition-side.red');
-        await waitFor(devtools, page, "document.querySelectorAll('.exhibition-tier').length === 4", '四档选择');
+        await waitFor(devtools, page, "document.querySelectorAll('.exhibition-tier').length === 5 && document.querySelector('.exhibition-tier')?.textContent.includes('王重阳')", '五档选择');
         outputs.picker = await screenshot(devtools, page, 'exhibition-picker.png');
       }
     } finally {

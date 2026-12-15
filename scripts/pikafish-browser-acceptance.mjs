@@ -210,7 +210,7 @@ async function fillGuestSeat(devtools, page, nickname) {
 async function selectPikafish(devtools, page) {
   await clickSelector(devtools, page, '.opponent-seat', '空对手席');
   await waitFor(devtools, page, `document.querySelector('.engine-seat-dialog')?.open === true`, '切换软件弹窗');
-  await clickSelector(devtools, page, '.engine-seat-dialog .engine-choice', '东邪-黄药师');
+  await clickSelector(devtools, page, '.engine-seat-dialog .engine-choice[data-tier="master"]', '东邪-黄药师');
   await waitFor(devtools, page, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '东邪-黄药师入座');
 }
 
@@ -256,7 +256,7 @@ async function main() {
     await clickSelector(devtools, red, '.opponent-seat', '空对手席');
     await waitFor(devtools, red, `document.querySelector('.engine-seat-dialog')?.open === true`, '切换软件弹窗');
     screens.chooser = await capture(devtools, red, '东邪-黄药师-桌面-选择软件.png');
-    await clickSelector(devtools, red, '.engine-seat-dialog .engine-choice', '东邪-黄药师');
+    await clickSelector(devtools, red, '.engine-seat-dialog .engine-choice[data-tier="master"]', '东邪-黄药师');
     await waitFor(devtools, red, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '东邪-黄药师入座');
     await clickButton(devtools, red, '开始');
     await waitFor(devtools, red, `!document.querySelector('.game-board-waiting-card')
@@ -319,7 +319,7 @@ async function main() {
     await fillGuestSeat(devtools, mobile, '东邪-黄药师手机验收');
     await clickSelector(devtools, mobile, '.opponent-seat', '手机对手空席');
     await waitFor(devtools, mobile, `document.querySelector('.engine-seat-dialog')?.open === true`, '手机切换软件弹窗');
-    await clickSelector(devtools, mobile, '.engine-choice', '手机选择东邪-黄药师');
+    await clickSelector(devtools, mobile, '.engine-choice[data-tier="master"]', '手机选择东邪-黄药师');
     await waitFor(devtools, mobile, `document.querySelector('.opponent-seat')?.textContent.includes('东邪-黄药师')`, '手机东邪-黄药师入座');
     screens.mobile = await capture(devtools, mobile, '东邪-黄药师-手机-软件席位.png', true);
     metrics.mobile = await evaluate(devtools, mobile, `(() => {

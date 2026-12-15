@@ -73,7 +73,7 @@ test('new visitors start on the home page and can open all four entries, rules a
   wrapper.unmount(); wrapper = mountHome();
   await wrapper.findAll('.home-action-card').find(button => button.get('strong').text() === '其他玩法')!.trigger('click');
   assert.ok(wrapper.find('.other-games-page').exists());
-  assert.match(wrapper.get('.chinese-entry').text(), /四档人机.*软件大战/);
+  assert.match(wrapper.get('.chinese-entry').text(), /五档人机.*软件大战/);
   const guide = wrapper.findAll('.rules-dialog').find(d => d.text().includes('其他玩法规则'))!;
   assert.match(guide.text(), /五种玩法各有两张独立棋桌/);
   assert.match(guide.text(), /迷雾象棋/);

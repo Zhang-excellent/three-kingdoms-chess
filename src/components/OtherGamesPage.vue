@@ -3,7 +3,7 @@ const emit = defineEmits<{ five: []; horse: []; chinese: []; mist: []; beast: []
 const games = [
   { key: 'five', name: '五兵联盟', mark: '兵', line: '红方连走两步，以少胜多', enter: () => emit('five') },
   { key: 'horse', name: '马棋', mark: '马', line: '九马齐发，抢占对方帅位', enter: () => emit('horse') },
-  { key: 'chinese', name: '中国象棋', mark: '弈', line: '双人对弈 · 四档人机 · 软件大战', enter: () => emit('chinese') },
+  { key: 'chinese', name: '中国象棋', mark: '弈', line: '双人对弈 · 五档人机 · 软件大战', enter: () => emit('chinese') },
   { key: 'mist', name: '迷雾象棋', mark: '雾', line: '视野受限，暗中寻将', enter: () => emit('mist') },
   { key: 'beast', name: '斗兽棋', mark: '兽', line: '跨河越陷，攻入兽穴', enter: () => emit('beast') },
 ] as const;

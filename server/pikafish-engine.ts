@@ -28,6 +28,14 @@ interface TrainingCandidate {
   mate: number | null;
 }
 
+interface PendingPonder {
+  initialFen: string;
+  baseMoves: string[];
+  exhibition: boolean;
+  predictedMove: string;
+  result: string | null;
+}
+
 export interface ChineseEngineClient {
   readonly configured: boolean;
   bestMove(request: ChineseEngineRequest, tier?: ChineseEngineTier): Promise<string | null>;
@@ -54,6 +62,15 @@ export interface PikafishConfig {
   noviceMultiPv: number;
   noviceMaxLossCp: number;
   noviceOpeningPlies: number;
+  grandmasterMoveTimeMs: number;
+  grandmasterHumanMoveTimeMs: number;
+  grandmasterThreads: number;
+  grandmasterHashMb: number;
+  grandmasterOpeningPlies: number;
+  grandmasterOpeningMultiPv: number;
+  grandmasterOpeningMaxLossCp: number;
+  grandmasterSearchTimeoutMs: number;
+  ponder?: boolean;
   searchTimeoutMs: number;
   startupTimeoutMs: number;
   maxQueue: number;
@@ -89,6 +106,15 @@ export function pikafishConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pik
     noviceMultiPv: boundedInteger(env.PIKAFISH_NOVICE_MULTIPV, 4, 1, 5),
     noviceMaxLossCp: boundedInteger(env.PIKAFISH_NOVICE_MAX_LOSS_CP, 350, 0, 800),
     noviceOpeningPlies: boundedInteger(env.PIKAFISH_NOVICE_OPENING_PLIES, 20, 0, 100),
+    grandmasterMoveTimeMs: boundedInteger(env.PIKAFISH_GRANDMASTER_MOVE_TIME_MS, 2_400, 100, 10_000),
+    grandmasterHumanMoveTimeMs: boundedInteger(env.PIKAFISH_GRANDMASTER_HUMAN_MOVE_TIME_MS, 5_000, 100, 10_000),
+    grandmasterThreads: boundedInteger(env.PIKAFISH_GRANDMASTER_THREADS, 2, 1, 4),
+    grandmasterHashMb: boundedInteger(env.PIKAFISH_GRANDMASTER_HASH_MB, 128, 16, 1024),
+    grandmasterOpeningPlies: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_PLIES, 10, 0, 100),
+    grandmasterOpeningMultiPv: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_MULTIPV, 5, 1, 5),
+    grandmasterOpeningMaxLossCp: boundedInteger(env.PIKAFISH_GRANDMASTER_OPENING_MAX_LOSS_CP, 10, 0, 100),
+    grandmasterSearchTimeoutMs: boundedInteger(env.PIKAFISH_GRANDMASTER_SEARCH_TIMEOUT_MS, 9_000, 200, 30_000),
+    ponder: env.PIKAFISH_PONDER === '1',
     searchTimeoutMs: boundedInteger(env.PIKAFISH_SEARCH_TIMEOUT_MS, 6_000, 200, 30_000),
     startupTimeoutMs: boundedInteger(env.PIKAFISH_STARTUP_TIMEOUT_MS, 8_000, 1_000, 30_000),
     maxQueue: boundedInteger(env.PIKAFISH_MAX_QUEUE, 2, 0, 8),
@@ -107,6 +133,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private lastEvaluation: ChineseEngineEvaluation = { cp: null, mate: null };
   private queueSize = 0;
   private tail: Promise<unknown> = Promise.resolve();
+  private ponder: PendingPonder | null = null;
 
   constructor(config: PikafishConfig) {
     this.config = {
@@ -165,6 +192,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private async evaluatePosition(request: ChineseEngineRequest): Promise<ChineseEngineEvaluation> {
     try {
       await this.ensureStarted();
+      await this.cancelPonder();
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed to start.'));
       throw error;
@@ -192,6 +220,8 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private async search(request: ChineseEngineRequest, tier: ChineseEngineTier): Promise<string | null> {
     try {
       await this.ensureStarted();
+      const pondered = await this.resolvePonder(request, tier);
+      if (pondered !== undefined) return pondered;
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed to start.'));
       throw error;
@@ -199,46 +229,147 @@ export class PikafishEngineClient implements ChineseEngineClient {
     const child = this.child;
     if (!child) throw new PikafishError('UNAVAILABLE', 'Pikafish process is not running.');
     const randomTier = tier !== 'master';
-    // Only human games use the longer search. Existing installations pin the
-    // exhibition and evaluation budget to 800 ms in the systemd environment.
-    const moveTimeMs = request.exhibition ? this.config.moveTimeMs : this.config.masterMoveTimeMs;
-    const timeoutMs = randomTier ? this.config.searchTimeoutMs
-      : Math.max(this.config.searchTimeoutMs, moveTimeMs + 3_000);
+    const grandmaster = tier === 'grandmaster';
+    const grandmasterOpening = grandmaster && request.moves.length < this.config.grandmasterOpeningPlies;
     const noviceOpening = tier === 'novice' && request.moves.length < this.config.noviceOpeningPlies;
     const useBeginner = tier === 'beginner' || noviceOpening;
     const depth = useBeginner ? this.config.beginnerDepth
       : tier === 'novice' ? this.config.noviceDepth : this.config.trainingDepth;
-    const multiPv = useBeginner ? this.config.beginnerMultiPv
-      : tier === 'novice' ? this.config.noviceMultiPv : this.config.trainingMultiPv;
+    const multiPv = grandmaster
+      ? (grandmasterOpening ? this.config.grandmasterOpeningMultiPv : 1)
+      : useBeginner ? this.config.beginnerMultiPv
+        : tier === 'novice' ? this.config.noviceMultiPv : this.config.trainingMultiPv;
+    // Existing systemd units pin the two exhibition budgets to 800/2400 ms.
+    const moveTime = grandmaster
+      ? this.grandmasterBudget(request)
+      : request.exhibition ? this.config.moveTimeMs : this.config.masterMoveTimeMs;
+    const timedSearch = grandmaster || !randomTier;
+    const searchTimeout = timedSearch
+      ? Math.max(grandmaster ? this.config.grandmasterSearchTimeoutMs : this.config.searchTimeoutMs, moveTime + 3_000)
+      : this.config.searchTimeoutMs;
     this.candidates.clear();
     this.writeLine(`position fen ${request.initialFen}${request.moves.length ? ` moves ${request.moves.join(' ')}` : ''}`);
     if (this.options.has('multipv'))
       this.writeLine(`setoption name MultiPV value ${randomTier ? multiPv : 1}`);
-    this.writeLine(randomTier
-      ? `go depth ${depth}`
-      : `go movetime ${moveTimeMs}`);
+    this.writeLine(timedSearch
+      ? `go movetime ${moveTime}`
+      : `go depth ${depth}`);
     try {
       const line = await this.waitFor(
         value => value.startsWith('bestmove '),
-        timeoutMs,
+        searchTimeout,
         'Pikafish search timed out.',
       );
-      const bestMove = line.trim().split(/\s+/)[1] ?? '(none)';
+      const parsedBest = this.parseBestMoveLine(line);
+      const bestMove = parsedBest.move;
       if (bestMove === '(none)' || bestMove === '0000') return null;
-      return randomTier ? this.chooseRandomMove(bestMove, request, tier) : bestMove;
+      const chosen = randomTier ? this.chooseRandomMove(bestMove, request, tier) : bestMove;
+      if (this.shouldPonder(tier, request, chosen, parsedBest.ponder))
+        this.startPonder(request, chosen, parsedBest.ponder!);
+      return chosen;
     } catch (error) {
       this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish failed.'));
       throw error;
     }
   }
 
+  private parseBestMoveLine(line: string): { move: string; ponder: string | null } {
+    const parts = line.trim().split(/\s+/);
+    const move = parts[1] ?? '(none)';
+    const index = parts.indexOf('ponder');
+    return { move, ponder: index >= 0 ? parts[index + 1] ?? null : null };
+  }
+
+  private grandmasterBudget(request: ChineseEngineRequest): number {
+    return request.exhibition ? this.config.grandmasterMoveTimeMs : this.config.grandmasterHumanMoveTimeMs;
+  }
+
+  private shouldPonder(
+    tier: ChineseEngineTier,
+    request: ChineseEngineRequest,
+    chosen: string,
+    hint: string | null,
+  ): hint is string {
+    if (!this.config.ponder || tier !== 'grandmaster' || !hint) return false;
+    if (hint === '(none)' || hint === '0000' || chosen === '(none)' || chosen === '0000') return false;
+    return request.moves.length >= this.config.grandmasterOpeningPlies;
+  }
+
+  private startPonder(request: ChineseEngineRequest, move: string, predictedMove: string): void {
+    const baseMoves = [...request.moves, move];
+    this.ponder = { initialFen: request.initialFen, baseMoves, predictedMove, exhibition: !!request.exhibition, result: null };
+    this.writeLine(`position fen ${request.initialFen} moves ${[...baseMoves, predictedMove].join(' ')}`);
+    if (this.options.has('multipv')) this.writeLine('setoption name MultiPV value 1');
+    this.writeLine(`go ponder movetime ${this.grandmasterBudget(request)}`);
+  }
+
+  private async resolvePonder(
+    request: ChineseEngineRequest,
+    tier: ChineseEngineTier,
+  ): Promise<string | null | undefined> {
+    const pending = this.ponder;
+    if (!pending) return undefined;
+    const expected = [...pending.baseMoves, pending.predictedMove];
+    const matches = tier === 'grandmaster'
+      && !!request.exhibition === pending.exhibition
+      && request.initialFen === pending.initialFen
+      && request.moves.length === expected.length
+      && request.moves.every((move, index) => move === expected[index]);
+    if (!matches) {
+      await this.cancelPonder();
+      return undefined;
+    }
+    const finish = (line: string): string | null => {
+      this.ponder = null;
+      const parsed = this.parseBestMoveLine(line);
+      return parsed.move === '(none)' || parsed.move === '0000' ? null : parsed.move;
+    };
+    if (pending.result) return finish(pending.result);
+    try {
+      const line = await this.waitFor(
+        value => value.startsWith('bestmove '),
+        Math.max(this.config.grandmasterSearchTimeoutMs, this.grandmasterBudget(request) + 3_000),
+        'Pikafish ponder timed out.',
+        () => this.writeLine('ponderhit'),
+      );
+      return finish(line);
+    } catch (error) {
+      this.ponder = null;
+      this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish pondering failed.'));
+      throw error;
+    }
+  }
+
+  private async cancelPonder(): Promise<void> {
+    const pending = this.ponder;
+    if (!pending) return;
+    this.ponder = null;
+    if (pending.result) return;
+    try {
+      await this.waitFor(
+        value => value.startsWith('bestmove '),
+        this.config.grandmasterSearchTimeoutMs,
+        'Pikafish ponder stop timed out.',
+        () => this.writeLine('stop'),
+      );
+    } catch (error) {
+      this.resetProcess(error instanceof Error ? error : new PikafishError('PROTOCOL', 'Pikafish ponder stop failed.'));
+      throw error;
+    }
+  }
+
   private chooseRandomMove(bestMove: string, request: ChineseEngineRequest, tier: ChineseEngineTier): string {
     if (request.randomize === false) return bestMove;
+    const grandmaster = tier === 'grandmaster';
+    const grandmasterOpening = grandmaster && request.moves.length < this.config.grandmasterOpeningPlies;
+    if (grandmaster && !grandmasterOpening) return bestMove;
     const noviceOpening = tier === 'novice' && request.moves.length < this.config.noviceOpeningPlies;
     const useBeginner = tier === 'beginner' || noviceOpening;
     const novice = tier === 'novice' && !useBeginner;
-    const multiPv = useBeginner ? this.config.beginnerMultiPv
-      : novice ? this.config.noviceMultiPv : this.config.trainingMultiPv;
+    const multiPv = grandmaster
+      ? this.config.grandmasterOpeningMultiPv
+      : useBeginner ? this.config.beginnerMultiPv
+        : novice ? this.config.noviceMultiPv : this.config.trainingMultiPv;
     const candidates = Array.from(this.candidates.entries())
       .sort(([left], [right]) => left - right)
       .slice(0, multiPv)
@@ -246,15 +377,19 @@ export class PikafishEngineClient implements ChineseEngineClient {
     const best = candidates[0];
     if (!best || best.mate !== null || best.cp === null) return bestMove;
 
-    const maxLossCp = useBeginner ? this.config.beginnerMaxLossCp
-      : novice ? this.config.noviceMaxLossCp : this.config.trainingMaxLossCp;
+    const maxLossCp = grandmaster
+      ? this.config.grandmasterOpeningMaxLossCp
+      : useBeginner ? this.config.beginnerMaxLossCp
+        : novice ? this.config.noviceMaxLossCp : this.config.trainingMaxLossCp;
     const eligible = candidates.filter(candidate =>
       candidate.mate === null
       && candidate.cp !== null
       && best.cp! - candidate.cp <= maxLossCp);
     if (eligible.length < 2) return bestMove;
 
-    const weights = useBeginner || novice ? [1, 1, 1, 1] : [3, 1, 1];
+    const weights = grandmaster
+      ? [1, 1, 1, 1, 1]
+      : useBeginner || novice ? [1, 1, 1, 1] : [3, 1, 1];
     const total = eligible.reduce((sum, _, index) => sum + (weights[index] ?? 1), 0);
     let roll = Math.random() * total;
     for (let index = 0; index < eligible.length; index += 1) {
@@ -338,6 +473,8 @@ export class PikafishEngineClient implements ChineseEngineClient {
         ? basename(this.config.evalFile) : this.config.evalFile;
       this.writeLine(`setoption name EvalFile value ${evalFile}`);
     }
+    if (this.config.ponder && this.options.has('ponder'))
+      this.writeLine('setoption name Ponder value true');
     await this.waitFor(line => line === 'readyok', this.config.startupTimeoutMs, 'Pikafish isready timed out.',
       () => this.writeLine('isready'));
   }
@@ -356,6 +493,9 @@ export class PikafishEngineClient implements ChineseEngineClient {
   private onLine(line: string): void {
     const option = /^option name (.+?) type /i.exec(line);
     if (option) this.options.add(option[1].trim().toLowerCase());
+    if (line.startsWith('bestmove ') && this.ponder && this.ponder.result === null) {
+      this.ponder.result = line;
+    }
     if (line.startsWith('info ')) {
       const multipv = /\bmultipv (\d+)\b/.exec(line);
       const pv = /\bpv (\S+)/.exec(line);
@@ -432,6 +572,7 @@ export class PikafishEngineClient implements ChineseEngineClient {
   }
 
   private resetProcess(error: Error): void {
+    this.ponder = null;
     const child = this.child;
     this.child = null;
     this.rejectAll(error);

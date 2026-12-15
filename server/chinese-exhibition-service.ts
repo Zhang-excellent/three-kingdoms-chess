@@ -24,7 +24,6 @@ import {
   CHINESE_EXHIBITION_MAX_PLIES,
   CHINESE_EXHIBITION_MOVE_DELAY_MS,
   CHINESE_EXHIBITION_NEXT_DELAY_MS,
-  CHINESE_EXHIBITION_RESULT_DELAY_MS,
 } from '../src/chinese-exhibition.ts';
 import type {
   ChineseExhibitionPhase,
@@ -54,6 +53,7 @@ export {
 export class ChineseExhibitionService {
   private readonly onChanged: (service: ChineseExhibitionService) => void;
   private readonly engine: ChineseEngineClient | null;
+  private readonly topEngine: ChineseEngineClient | null;
   private readonly observers = new Set<string>();
   private phase: ChineseExhibitionPhase = 'lobby';
   private redTier: ChineseEngineTier | null = null;
@@ -72,9 +72,10 @@ export class ChineseExhibitionService {
   private nextTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(onChanged: (service: ChineseExhibitionService) => void, engine: ChineseEngineClient | null,
-    moveDelayMs = CHINESE_EXHIBITION_MOVE_DELAY_MS) {
+    moveDelayMs = CHINESE_EXHIBITION_MOVE_DELAY_MS, topEngine: ChineseEngineClient | null = null) {
     this.onChanged = onChanged;
     this.engine = engine;
+    this.topEngine = topEngine;
     this.moveDelayMs = Math.max(0, moveDelayMs);
   }
 
@@ -139,6 +140,12 @@ export class ChineseExhibitionService {
     this.nextTurnTimer = null;
     this.observers.clear();
     this.thinking = false;
+    this.engine?.dispose();
+    if (this.topEngine && this.topEngine !== this.engine) this.topEngine.dispose();
+  }
+
+  private tierEngine(tier: ChineseEngineTier): ChineseEngineClient | null {
+    return tier === 'grandmaster' ? this.topEngine ?? this.engine : this.engine;
   }
 
   views(): Array<{ socketId: string; state: ChineseExhibitionState }> {
@@ -163,11 +170,13 @@ export class ChineseExhibitionService {
   }
 
   private beginTurn(): void {
-    if (this.phase !== 'playing' || !this.game || this.thinking || !this.engine?.configured) return;
+    if (this.phase !== 'playing' || !this.game || this.thinking) return;
     const game = this.game;
     const side = game.turn;
     const tier = side === 'red' ? this.redTier : this.blackTier;
     if (!tier) return;
+    const engine = this.tierEngine(tier);
+    if (!engine?.configured) return;
     const legal = allLegalChineseMoves(game, side).length;
     if (legal === 0) {
       this.finishByGame();
@@ -183,7 +192,7 @@ export class ChineseExhibitionService {
     this.error = null;
     this.version++;
     this.onChanged(this);
-    void this.engine.bestMove({ initialFen, moves, randomize, exhibition: true }, tier).then(async bestMove => {
+    void engine.bestMove({ initialFen, moves, randomize, exhibition: true }, tier).then(async bestMove => {
       if (generation !== this.generation || this.phase !== 'playing' || this.game !== game) return;
       if (!bestMove) {
         this.finishByGame();
@@ -211,18 +220,27 @@ export class ChineseExhibitionService {
         this.finishByGame();
         return;
       }
-      if (this.game.history.length >= CHINESE_EXHIBITION_DRAW_PLIES && this.engine?.evaluate) {
+      const evaluationEngine = this.topEngine ?? this.engine;
+      if (this.game.history.length >= CHINESE_EXHIBITION_DRAW_PLIES && evaluationEngine?.evaluate) {
         try {
-          const evaluation = await this.engine.evaluate({
+          const evaluation = await evaluationEngine.evaluate({
             initialFen,
             moves: chineseUciHistory(this.game),
           });
-          if (evaluation.mate === null && evaluation.cp !== null) {
-            const redCp = this.game.turn === 'black' ? -evaluation.cp : evaluation.cp;
+          if (evaluation.mate !== null || evaluation.cp !== null) {
+            const raw = evaluation.mate !== null
+              ? (evaluation.mate > 0 ? 1_000_000 : -1_000_000)
+              : evaluation.cp!;
+            const redCp = this.game.turn === 'black' ? -raw : raw;
             if (Math.abs(redCp) < CHINESE_EXHIBITION_DRAW_CP) {
               this.finishDraw('draw');
               return;
             }
+            const winner: ChineseSide = redCp > 0 ? 'red' : 'black';
+            if (winner === 'red') this.score.redWins++;
+            else this.score.blackWins++;
+            this.finish(winner, 'adjudication', redCp);
+            return;
           }
         } catch {
           // Evaluation is advisory; continue the game if it fails.
@@ -276,22 +294,26 @@ export class ChineseExhibitionService {
     this.finish(null, reason);
   }
 
-  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason']): void {
+  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason'], evalRedCp?: number): void {
     if (!this.game) return;
     if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTurnTimer = null;
     this.phase = 'finished';
     this.thinking = false;
     this.gamesPlayed++;
-    this.lastResult = { winner, reason, plies: this.game.history.length };
+    this.lastResult = {
+      winner,
+      reason,
+      plies: this.game.history.length,
+      ...(evalRedCp === undefined ? {} : { evalRedCp }),
+    };
     this.version++;
     this.onChanged(this);
     if (this.gamesPlayed >= this.totalGames) {
       if (this.nextTimer) clearTimeout(this.nextTimer);
-      this.nextTimer = setTimeout(() => {
-        this.nextTimer = null;
-        this.reset();
-      }, CHINESE_EXHIBITION_RESULT_DELAY_MS);
+      this.nextTimer = null;
+      // Keep the final result on screen indefinitely. Any observer can close it
+      // through chinese:exhibition-reset, including someone who arrives later.
       return;
     }
     if (this.nextTimer) clearTimeout(this.nextTimer);

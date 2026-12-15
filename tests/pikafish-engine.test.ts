@@ -28,6 +28,7 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
     PIKAFISH_MASTER_MOVE_TIME_MS: '20000',
     PIKAFISH_SEARCH_TIMEOUT_MS: '20',
     PIKAFISH_MAX_QUEUE: '99',
+    PIKAFISH_PONDER: '1',
   });
   assert.equal(config.executablePath, '/opt/pikafish/pikafish');
   assert.equal(config.evalFile, '/opt/pikafish/pikafish.nnue');
@@ -45,21 +46,32 @@ test('Pikafish environment configuration enforces single-thread and bounded defa
   assert.equal(config.noviceMultiPv, 4);
   assert.equal(config.noviceMaxLossCp, 350);
   assert.equal(config.noviceOpeningPlies, 20);
+  assert.equal(config.grandmasterMoveTimeMs, 2_400);
+  assert.equal(config.grandmasterHumanMoveTimeMs, 5_000);
+  assert.equal(config.grandmasterThreads, 2);
+  assert.equal(config.grandmasterHashMb, 128);
+  assert.equal(config.grandmasterOpeningPlies, 10);
+  assert.equal(config.ponder, true);
+  assert.equal(config.grandmasterOpeningMultiPv, 5);
+  assert.equal(config.grandmasterOpeningMaxLossCp, 10);
+  assert.equal(config.grandmasterSearchTimeoutMs, 9_000);
   assert.equal(config.searchTimeoutMs, 6_000);
   assert.equal(config.maxQueue, 2);
 });
 
-test('Pikafish uses five seconds only for human-vs-master searches on an existing 800 ms installation', async () => {
+test('Pikafish gives human opponents five seconds while preserving both exhibition budgets', async () => {
   const engine = new PikafishEngineClient(baseConfig({
     env: { FAKE_PIKAFISH_EXPECT_GO: [
-      'go movetime 5000', 'go movetime 800', 'go movetime 800',
+      'go movetime 5000', 'go movetime 800', 'go movetime 5000', 'go movetime 2400', 'go movetime 800',
       'go depth 12', 'go depth 8', 'go depth 8', 'go depth 4',
     ].join(',') },
-  }, { PIKAFISH_MOVE_TIME_MS: '800' }));
+  }, { PIKAFISH_MOVE_TIME_MS: '800', PIKAFISH_GRANDMASTER_MOVE_TIME_MS: '2400' }));
   const position = { initialFen: 'fen', moves: [] };
   try {
     assert.equal(await engine.bestMove(position, 'master'), 'h2e2');
     assert.equal(await engine.bestMove({ ...position, exhibition: true }, 'master'), 'h2e2');
+    assert.equal(await engine.bestMove(position, 'grandmaster'), 'h2e2');
+    assert.equal(await engine.bestMove({ ...position, exhibition: true }, 'grandmaster'), 'h2e2');
     assert.equal((await engine.evaluate(position)).cp, 20);
     for (const tier of ['training', 'beginner', 'novice'] as const)
       assert.equal(await engine.bestMove(position, tier), 'h2e2');
@@ -135,6 +147,49 @@ test('Pikafish adapter reports unavailable when executable or configured weights
       engine.bestMove({ initialFen: 'fen', moves: [] }),
       (error: unknown) => error instanceof PikafishError && error.code === 'UNAVAILABLE',
     );
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('Pikafish grandmaster randomizes only the first 10 plies and then always takes the best move', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: { FAKE_PIKAFISH_CANDIDATES: '1' },
+    moveTimeMs: 100,
+  }));
+  try {
+    const openingMoves = Array.from({ length: 10 }, (_, index) => index % 2 ? 'b9c7' : 'b0c2');
+    const afterOpening = await engine.bestMove({
+      initialFen: 'fen',
+      moves: openingMoves,
+      randomize: true,
+    }, 'grandmaster');
+    assert.equal(afterOpening, 'h2e2');
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('Pikafish reuses a completed ponder result when the opponent plays the predicted move', async () => {
+  const engine = new PikafishEngineClient(baseConfig({
+    env: {
+      FAKE_PIKAFISH_CANDIDATES: '1', FAKE_PIKAFISH_PONDER: '1',
+      FAKE_PIKAFISH_EXPECT_GO: 'go movetime 5000,go ponder movetime 5000',
+    },
+    moveTimeMs: 100,
+    ponder: true,
+    grandmasterOpeningPlies: 0,
+  }));
+  try {
+    const first = await engine.bestMove({ initialFen: 'fen', moves: [], randomize: false }, 'grandmaster');
+    assert.equal(first, 'h2e2');
+    await new Promise(resolve => setTimeout(resolve, 40));
+    const second = await engine.bestMove({
+      initialFen: 'fen',
+      moves: ['h2e2', 'b9c7'],
+      randomize: false,
+    }, 'grandmaster');
+    assert.equal(second, 'h2e2');
   } finally {
     engine.dispose();
   }
