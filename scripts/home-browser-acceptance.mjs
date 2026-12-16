@@ -192,6 +192,8 @@ try {
     innerWidth,
     cardTops: [...document.querySelectorAll('.home-action-card')].map(item => Math.round(item.getBoundingClientRect().top)),
     cardHeights: [...document.querySelectorAll('.home-action-card')].map(item => Math.round(item.getBoundingClientRect().height)),
+    hasBars: [...document.querySelectorAll('.home-hero-copy, .home-action-card')]
+      .some(item => getComputedStyle(item, '::before').content !== 'none'),
   }))()`);
   if (JSON.stringify(initial.cards) !== JSON.stringify(['公开大厅', '好友对战', '其他玩法', '本地试玩']))
     throw new Error(`首页入口顺序错误：${JSON.stringify(initial.cards)}`);
@@ -201,6 +203,7 @@ try {
     throw new Error('顶部“好友对战”入口数量不正确');
   if (initial.footer || initial.tagline !== '一局棋，三方博弈')
     throw new Error('首页底部清理不完整');
+  if (initial.hasBars) throw new Error('首页标题或入口仍有装饰短横');
   if (new Set(initial.cardTops).size !== 1)
     throw new Error(`桌面四张入口未在同一行：${JSON.stringify(initial.cardTops)}`);
 
@@ -275,8 +278,21 @@ try {
       trailingRatio: Number(((contentHeight - tagline.bottom) / innerHeight).toFixed(3)),
     };
   })()`);
-  if (tallLayout.trailingRatio >= 0.25) throw new Error(`高屏页尾留白过大：${JSON.stringify(tallLayout)}`);
+  if (tallLayout.trailingRatio >= 0.12) throw new Error(`高屏页尾留白过大：${JSON.stringify(tallLayout)}`);
   const tallScreenshot = await captureFullPage(devtools, page, '2026-11-19-home-tall.png');
+
+  await devtools.send('Emulation.setDeviceMetricsOverride', {
+    width: 1700, height: 923, deviceScaleFactor: 1, mobile: false, screenWidth: 1700, screenHeight: 923,
+  }, page.sessionId);
+  await waitFor(devtools, page, 'innerWidth === 1700 && innerHeight === 923', '宽屏首页');
+  const wideLayout = await evaluate(devtools, page, `(() => ({
+    cardHeight: document.querySelector('.home-action-card').offsetHeight,
+    trailingSpace: Math.round(innerHeight - document.querySelector('.home-tagline').getBoundingClientRect().bottom),
+    overflow: document.documentElement.scrollHeight > innerHeight,
+  }))()`);
+  if (wideLayout.overflow || wideLayout.cardHeight < 138 || wideLayout.trailingSpace > 110)
+    throw new Error(`宽屏首页比例异常：${JSON.stringify(wideLayout)}`);
+  const wideScreenshot = await capture(devtools, page, 'home-wide.png');
 
   await devtools.send('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844,
@@ -306,8 +322,9 @@ try {
     initial,
     desktopLayout,
     tallLayout,
+    wideLayout,
     mobile,
-    screenshots: { desktopScreenshot, tallScreenshot, mobileScreenshot },
+    screenshots: { desktopScreenshot, tallScreenshot, wideScreenshot, mobileScreenshot },
   }, null, 2));
 } finally {
   devtools.close();

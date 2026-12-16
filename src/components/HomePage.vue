@@ -80,10 +80,9 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
 
 <style scoped>
 .home-page{padding:34px 0 28px}
-.home-hero{position:relative;isolation:isolate;overflow:hidden;min-height:426px;padding:33px 5%;gap:44px}
+.home-hero{position:relative;isolation:isolate;overflow:hidden;padding:33px 5%;gap:44px}
 .mountains{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .home-hero-copy{position:relative;justify-self:start}
-.home-hero-copy::before{content:"";display:block;width:54px;height:3px;background:#ab4833;margin-bottom:24px}
 .home-hero-board{transform:rotate(4deg);background:repeating-linear-gradient(2deg,#964e0806 0 1px,transparent 1px 6px),linear-gradient(138deg,#f8e3b9,#e1b878);border:7px solid #ab7945;box-shadow:0 5px 0 #855633,0 18px 26px #53311733,inset 0 0 0 3px #cc9954}
 .mini-grid{position:absolute;inset:7%;width:86%;height:86%;color:#78563387}
 .home-hero-board::before{inset:5.6%;border:1px solid #835623}
@@ -92,11 +91,8 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
 .home-board-piece.shu{left:71.5%;top:16.6%;right:auto}
 .home-board-piece.wu{left:28.5%;top:16.6%}
 .home-board-label{top:50%;transform:translateY(-50%);font-size:clamp(13px,1.5vw,18px);letter-spacing:4px}
-.home-action-card::before{content:"";width:26px;height:3px;background:var(--home-accent);transition:width .18s}
-.home-action-card:hover::before{width:46px}
-.home-hero h1{margin:13px 0 20px}
+.home-hero h1{margin:0 0 20px}
 .home-lead{line-height:2}
-.home-hero-board{width:min(100%,316px)}
 .home-return-room{margin-top:24px}
 .home-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:28px}
 .home-action-card{
@@ -104,9 +100,7 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
   display:grid;
   place-items:center;
   min-width:0;
-  min-height:114px;
-  align-content:center;
-  gap:14px;
+  min-height:138px;
   padding:22px 18px;
   border:1px solid #ded2c1;
   border-radius:14px;
@@ -147,6 +141,18 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
   text-align:center;
 }
 
+@media(min-width:901px){
+  .home-page{
+    --home-space:clamp(20px,10svh - 56px,80px);
+    padding-top:var(--home-space);
+  }
+  .home-hero{min-height:clamp(420px,52svh,min(52vw,660px))}
+  .home-hero-board{width:min(100%,clamp(300px,38svh,396px))}
+  .home-actions,.home-tagline{margin-top:var(--home-space)}
+  .home-action-card{min-height:clamp(114px,15.5svh,172px)}
+  .home-tagline{padding-top:clamp(14px,2svh,24px)}
+}
+
 @media(max-width:900px){
   .home-page{padding:24px 0}
   .home-hero{min-height:0;padding:40px 32px;gap:28px}
@@ -160,7 +166,6 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
   .home-hero h1{margin:10px 0 14px}
   .home-lead{line-height:1.9}
   .home-hero-board{width:164px;border-width:5px}
-  .home-hero-copy::before{display:none}
   .home-board-piece{font-size:17px}
   .home-board-label{font-size:12px;letter-spacing:2px}
   .home-hero h1{font-size:39px;letter-spacing:5px}
@@ -168,7 +173,7 @@ const resumeLabel = computed(() => props.roomPhase === 'lobby' ? '返回房间' 
   .mountains{opacity:.55;transform:scaleX(-1)}
   .home-return-room{margin-top:12px;padding:10px 11px}
   .home-actions{gap:9px;margin-top:20px}
-  .home-action-card{min-height:95px;gap:11px;padding:14px 8px;border-radius:11px}
+  .home-action-card{min-height:95px;padding:14px 8px;border-radius:11px}
   .home-action-card strong{font-size:21px;letter-spacing:1.5px}
   .home-tagline{width:calc(100% - 20px);margin-top:24px;padding-top:16px;font-size:16px;letter-spacing:3px}
 }

@@ -351,7 +351,12 @@ async function checkLobbies(devtools) {
         const metrics = await evaluate(devtools, page, `(() => {
           const rows = [...document.querySelectorAll('.game-table-scene')];
           const entry = document.querySelector('.software-battle-entry');
+          const cardStyles = [...document.querySelectorAll('.variant-entry')].map(card => {
+            const style = getComputedStyle(card);
+            return [style.backgroundColor, style.backgroundImage, style.color, getComputedStyle(card.querySelector('small')).color].join('|');
+          });
           return {
+            cardPalettes: new Set(cardStyles).size,
             overflow: document.documentElement.scrollWidth > innerWidth,
             ids: rows.map(row => row.dataset.tableId),
             labels: rows.map(row => row.querySelector('.table-number').textContent),
@@ -361,6 +366,8 @@ async function checkLobbies(devtools) {
         })()`);
         if (metrics.overflow || !metrics.tapTargets || (mode === 'chinese-chess' && !metrics.exhibitionBelow))
           throw new Error(mode + ' 布局异常 ' + JSON.stringify(metrics));
+        if (mode === 'other' && metrics.cardPalettes !== 1)
+          throw new Error('其他玩法卡片的底色与文字颜色不一致');
         if (mode !== 'other' && mode !== 'lobby' &&
           (metrics.ids.join() !== '1,2' || metrics.labels.join() !== '1 号桌,2 号桌'))
           throw new Error(mode + ' 桌号错误 ' + JSON.stringify(metrics));
