@@ -1,0 +1,28 @@
+{
+  "name": "三国象棋",
+  "short_name": "三国象棋",
+  "description": "三国象棋 · 魏、蜀、吴三方联机对弈",
+  "lang": "zh-CN",
+  "start_url": "/three-chess/",
+  "scope": "/three-chess/",
+  "display": "standalone",
+  "background_color": "#f4efe6",
+  "theme_color": "#9f4237",
+  "icons": [
+    {
+      "src": "/three-chess/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/three-chess/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/three-chess/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
