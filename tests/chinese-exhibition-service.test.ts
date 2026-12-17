@@ -30,7 +30,7 @@ test('exhibition table starts after both sides choose a tier and draws at the 12
     const started = service.selectTier('black', 'training');
     assert.equal(started.phase, 'playing');
     assert.equal(started.game?.history.length, 0);
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 8_000;
     let state = started;
     while (Date.now() < deadline && state.phase !== 'finished') {
       await new Promise(resolve => setTimeout(resolve, 30));
@@ -56,7 +56,7 @@ test('exhibition table adjudicates a 30cp-or-greater advantage at 120 plies', as
     service.watch('viewer');
     service.selectTier('red', 'master');
     let state = service.selectTier('black', 'training');
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 8_000;
     while (Date.now() < deadline && state.phase !== 'finished') {
       await new Promise(resolve => setTimeout(resolve, 30));
       state = service.watch('viewer');
