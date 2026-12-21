@@ -1,0 +1,13 @@
+<svg viewBox="0 0 400 130" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".24"><stop stop-color="#173835"/><stop offset="1" stop-color="#3f625c"/></linearGradient>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#9db4a5" stop-opacity=".38"/><stop offset="1" stop-color="#a0b6a7" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h400v130H0z"/>
+  <circle cx="286" cy="49" r="26" fill="#e1b270" opacity=".47"/>
+  <path fill="url(#mist)" d="m94 124 61-20 38-19 9 2 29-19 10 4 27-18 25 13 15-4 26-19 9 2 41-23 22 7v100H0Z"/>
+  <path fill="#284c48" opacity=".66" d="m158 130 65-33 21 2 47-22 11 5 34-16 11 2 38-20 15 4v78Z"/>
+  <path fill="#153632" opacity=".63" d="m0 110 70 18 55-12 19 4 54-14 52 4 44-17 38 6 36-21 17-1 15-5v58H0Z"/>
+  <path stroke="#f1dcad" stroke-width=".9" fill="none" opacity=".68" d="M229 36q6-1 8 3 2-6 8-7m5-6q4 0 6 3 1-4 5-5m-50 25q3 0 5 2 2-3 5-4"/>
+  <path opacity=".32" stroke="#ffefbf" d="M258 115h63m-86 4h45m-63 4h84m5-13h37m-18 6h27"/>
+</svg>

@@ -24,6 +24,9 @@
     "check": "vue-tsc --noEmit",
     "test": "node scripts/test.mjs",
     "build": "node scripts/build.mjs",
+    "build:miwu": "node scripts/build-miwu.mjs",
+    "start:miwu": "node .deploy/miwu-build/server.cjs",
+    "accept:miwu": "node scripts/miwu-browser-acceptance.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run android:apk:debug",
     "android:apk:debug": "npm run android:sync && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android-debug.ps1"
@@ -44,6 +47,7 @@
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "6.0.10",
     "@vue/test-utils": "2.5.1",
+    "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vite": "8.3.4",
     "vue-tsc": "3.3.13"

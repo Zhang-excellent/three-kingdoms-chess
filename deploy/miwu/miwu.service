@@ -1,0 +1,24 @@
+# Managed by package-miwu
+[Unit]
+Description=Three Kingdoms Chess - private-vision test room
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/miwu/current
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3017
+ExecStart=/opt/three-kingdoms-chess/runtime/node-v24.22.1-linux-x64/bin/node server.cjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/opt/three-kingdoms-chess/data
+
+[Install]
+WantedBy=multi-user.target
