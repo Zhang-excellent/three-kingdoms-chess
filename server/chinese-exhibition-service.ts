@@ -221,7 +221,7 @@ export class ChineseExhibitionService {
         return;
       }
       const evaluationEngine = this.topEngine ?? this.engine;
-      if (this.game.history.length >= CHINESE_EXHIBITION_DRAW_PLIES && evaluationEngine?.evaluate) {
+      if (this.game.history.length === CHINESE_EXHIBITION_DRAW_PLIES && evaluationEngine?.evaluate) {
         try {
           const evaluation = await evaluationEngine.evaluate({
             initialFen,
@@ -232,15 +232,12 @@ export class ChineseExhibitionService {
               ? (evaluation.mate > 0 ? 1_000_000 : -1_000_000)
               : evaluation.cp!;
             const redCp = this.game.turn === 'black' ? -raw : raw;
+            // The 30cp rule only decides whether the game is a draw at 120 plies.
+            // It must never award a win: only checkmate, stalemate or resignation does.
             if (Math.abs(redCp) < CHINESE_EXHIBITION_DRAW_CP) {
               this.finishDraw('draw');
               return;
             }
-            const winner: ChineseSide = redCp > 0 ? 'red' : 'black';
-            if (winner === 'red') this.score.redWins++;
-            else this.score.blackWins++;
-            this.finish(winner, 'adjudication', redCp);
-            return;
           }
         } catch {
           // Evaluation is advisory; continue the game if it fails.
@@ -294,19 +291,14 @@ export class ChineseExhibitionService {
     this.finish(null, reason);
   }
 
-  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason'], evalRedCp?: number): void {
+  private finish(winner: ChineseSide | null, reason: ChineseExhibitionResult['reason']): void {
     if (!this.game) return;
     if (this.nextTurnTimer) clearTimeout(this.nextTurnTimer);
     this.nextTurnTimer = null;
     this.phase = 'finished';
     this.thinking = false;
     this.gamesPlayed++;
-    this.lastResult = {
-      winner,
-      reason,
-      plies: this.game.history.length,
-      ...(evalRedCp === undefined ? {} : { evalRedCp }),
-    };
+    this.lastResult = { winner, reason, plies: this.game.history.length };
     this.version++;
     this.onChanged(this);
     if (this.gamesPlayed >= this.totalGames) {

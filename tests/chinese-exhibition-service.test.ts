@@ -50,23 +50,24 @@ test('exhibition table starts after both sides choose a tier and draws at the 12
   }
 });
 
-test('exhibition table adjudicates a 30cp-or-greater advantage at 120 plies', async () => {
-  const service = new ChineseExhibitionService(() => undefined, new LoopEngine(40), 0);
+test('exhibition table never awards a win from a 30cp evaluation; it continues to the 300-ply draw cap', async () => {
+  const service = new ChineseExhibitionService(() => undefined, new LoopEngine(40), 5);
   try {
     service.watch('viewer');
     service.selectTier('red', 'master');
     let state = service.selectTier('black', 'training');
-    const deadline = Date.now() + 8_000;
+    const deadline = Date.now() + 10_000;
     while (Date.now() < deadline && state.phase !== 'finished') {
       await new Promise(resolve => setTimeout(resolve, 30));
       state = service.watch('viewer');
     }
     assert.equal(state.phase, 'finished');
-    assert.equal(state.lastResult?.winner, 'red');
-    assert.equal(state.lastResult?.reason, 'adjudication');
-    assert.equal(state.lastResult?.evalRedCp, 40);
-    assert.equal(state.lastResult?.plies, 120);
-    assert.equal(state.score.redWins, 1);
+    assert.equal(state.lastResult?.winner, null);
+    assert.equal(state.lastResult?.reason, 'max-plies');
+    assert.equal(state.lastResult?.plies, 300);
+    assert.equal(state.score.redWins, 0);
+    assert.equal(state.score.blackWins, 0);
+    assert.equal(state.score.draws, 1);
   } finally {
     service.dispose();
   }

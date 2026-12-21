@@ -12,9 +12,8 @@ export type ChineseExhibitionPhase = 'lobby' | 'playing' | 'finished';
 
 export interface ChineseExhibitionResult {
   winner: ChineseSide | null;
-  reason: 'checkmate' | 'stalemate' | 'draw' | 'max-plies' | 'adjudication';
+  reason: 'checkmate' | 'stalemate' | 'draw' | 'max-plies';
   plies: number;
-  evalRedCp?: number;
 }
 
 export interface ChineseExhibitionScore {
