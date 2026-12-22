@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { ORDER, PLAYERS, pieceName, type Faction, type Point } from '../game.ts';
-import { newMiwuGame } from './rules.ts';
+import { MIWU_RULES_VERSION, newMiwuGame } from './rules.ts';
 import { useRoom } from './useRoom.ts';
 import FogBoard from './FogBoard.vue';
 
@@ -112,7 +112,7 @@ const recordLabel = computed(() => {
 function download() {
   const r = room.value!;
   if (!r.replay) return;
-  const record = { rules: 'miwu-1', round: r.round, initial: newMiwuGame().pieces, ...r.replay, result: r.result, mvp: r.mvp };
+  const record = { rules: MIWU_RULES_VERSION, round: r.round, initial: newMiwuGame().pieces, ...r.replay, result: r.result, mvp: r.mvp };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }));
   link.download = `迷雾三国-第${r.round}局.json`;
@@ -215,7 +215,7 @@ function download() {
       <h3>各看各的战场</h3>
       <p>只能看到自己的棋子及它们可走、可吃的交叉点。盟友不共享视野。点选己子，圆点可走，红圈可吃。炮隔一子能看到可吃的目标。</p>
       <h3>主公和士都能过河</h3>
-      <p>魏去双相，蜀吴各添双士。三位主公全盘横竖一步，士全盘斜一步。锋向前一步或两步，向后或左右一步，不能跳子。其余沿用象棋走法，首手可用炮。</p>
+      <p>曹操的两个相位各放一仕，魏共四仕，蜀吴各两士。三位主公全盘横竖一步，仕、士全盘斜一步。锋向前一步或两步，向后或左右一步，不能跳子。其余沿用象棋走法，首手可用炮。</p>
       <p>不强制应将，无对面笑。吃掉主公、无棋可走、认输、主动离开或断线满 60 秒，均清空该国棋子。存活各方一致同意可和棋。终局后才能看全盘和完整棋谱。</p>
       <button class="primary" @click="rules?.close()">知道了</button>
     </article>

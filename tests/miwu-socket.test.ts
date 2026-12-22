@@ -72,7 +72,9 @@ async function room(t: TestContext, grace?: number) {
 
 test('miwu sockets isolate all views, reject invalid intents and resume only with the correct seat token', options, async t => {
   const { wei, shu, wu, guest, tokens, connect } = await room(t);
-  assert.deepEqual([wei, shu, wu].map(p => p.read().board.visible.length), [45, 26, 28]);
+  assert.deepEqual([wei, shu, wu].map(p => p.read().board.visible.length), [47, 26, 28]);
+  assert.equal(wei.read().board.pieces.filter(p => p.faction === 'wei' && p.kind === 'advisor').length, 4);
+  for (const other of [shu, wu, guest]) assert.ok(!JSON.stringify(other.read()).includes('wei-advisor-'));
   assert.deepEqual(guest.read().board, empty);
   for (const client of [wei, shu, wu, guest]) {
     const payload = JSON.stringify(client.read());

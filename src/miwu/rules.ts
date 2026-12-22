@@ -1,6 +1,8 @@
 import { at, inside, moveError, newGame, TURN_CYCLE } from '../game.ts';
 import type { Faction, GameEvent, MoveRecord, Piece, Point, TurnSlot } from '../game.ts';
 
+export const MIWU_RULES_VERSION = 'miwu-2';
+
 export interface MiwuGame {
   pieces: Piece[];
   turn: Faction | null;
@@ -19,7 +21,10 @@ export interface MiwuView {
 }
 
 export function newMiwuGame(): MiwuGame {
-  const pieces = newGame().pieces.filter(piece => piece.kind !== 'elephant');
+  const pieces = newGame().pieces.map<Piece>(piece =>
+    piece.faction === 'wei' && piece.kind === 'elephant'
+      ? { ...piece, kind: 'advisor', id: `wei-advisor-${piece.x}-${piece.y}` }
+      : piece);
   for (const x of [1, 3, 5, 7]) {
     const faction = x < 4 ? 'wu' : 'shu';
     pieces.push({ id: `${faction}-advisor-${x}-0`, faction, kind: 'advisor', x, y: 0 });

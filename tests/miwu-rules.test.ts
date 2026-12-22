@@ -25,17 +25,50 @@ function line(start: MiwuGame, steps: [number, number, number, number][]): MiwuG
   return game;
 }
 
-test('miwu starts with 14/8/9 pieces, two guards flanking each lord and the central Wu pawn', () => {
+test('miwu starts with 16/8/9 pieces, four Wei guards, two per ally and the central Wu pawn', () => {
   const game = newMiwuGame();
   assert.equal(newGame().pieces.length, 29);
-  assert.deepEqual(ORDER.map(f => game.pieces.filter(piece => piece.faction === f).length), [14, 8, 9]);
-  assert.equal(new Set(game.pieces.map(piece => piece.id)).size, 31);
-  assert.equal(new Set(game.pieces.map(piece => piece.y * 9 + piece.x)).size, 31);
+  assert.deepEqual(ORDER.map(f => game.pieces.filter(piece => piece.faction === f).length), [16, 8, 9]);
+  assert.equal(new Set(game.pieces.map(piece => piece.id)).size, 33);
+  assert.equal(new Set(game.pieces.map(piece => piece.y * 9 + piece.x)).size, 33);
   assert.ok(!game.pieces.some(piece => piece.kind === 'elephant'));
   assert.deepEqual(at(game.pieces, { x: 4, y: 3 }), p('wu', 'pawn', 4, 3));
   for (const { faction, x, y } of game.pieces.filter(piece => piece.kind === 'king')) {
     for (const dx of [-1, 1]) assert.deepEqual(at(game.pieces, { x: x + dx, y }), p(faction, 'advisor', x + dx, y));
   }
+});
+
+test('miwu converts the two original elephant squares to guards without changing the classic board', () => {
+  const game = newMiwuGame();
+  const wei = viewMiwu(game, 'wei');
+  for (const x of [2, 6]) {
+    const guard = p('wei', 'advisor', x, 9);
+    assert.deepEqual(at(game.pieces, guard), guard);
+    assert.deepEqual(at(newGame().pieces, guard), p('wei', 'elephant', x, 9));
+    assert.deepEqual(wei.moves[guard.id], [{ x: x - 1, y: 8 }, { x: x + 1, y: 8 }]);
+    assert.equal(moveMiwu(game, guard.id, { x: 4, y: 7 }), null);
+    assert.equal(moveMiwu(game, guard.id, { x, y: 8 }), null);
+    const horse = at(game.pieces, { x: x === 2 ? 1 : 7, y: 9 })!;
+    assert.equal(moveMiwu(game, horse.id, { x: x === 2 ? 3 : 5, y: 8 }), null);
+  }
+});
+
+test('miwu four guards prevent a double cannon raid from immediately taking Cao', () => {
+  const raid = line(newMiwuGame(), [
+    [4, 6, 4, 5], [7, 2, 7, 9], [1, 2, 1, 9],
+  ]);
+  // Wei can recapture on the right without exposing Cao to the cannon on the left.
+  const defended = line(raid, [[8, 9, 7, 9], [8, 3, 8, 4]]);
+  const cannon = at(defended.pieces, { x: 1, y: 9 })!;
+  assert.equal(moveMiwu(defended, cannon.id, { x: 4, y: 9 }), null);
+  assert.deepEqual(viewMiwu(defended, 'wu').pieces.filter(piece => piece.faction === 'wei'),
+    [p('wei', 'advisor', 3, 9)]);
+  const saved = line(defended, [[1, 9, 3, 9], [4, 9, 3, 9]]);
+  assert.equal(saved.result, null);
+  assert.equal(saved.history.at(-1)?.captured?.kind, 'cannon');
+  // Moving the new left guard instead leaves one screen and lets Wu take Cao.
+  const exposed = line(raid, [[2, 9, 3, 8], [8, 3, 8, 4], [1, 9, 4, 9]]);
+  assert.equal(exposed.result, 'alliance');
 });
 
 test('miwu all lords move one orthogonal step over the river and advisors move one diagonal step', () => {
@@ -60,7 +93,7 @@ test('miwu hides enemy cannon screens and ally positions, reveals legal targets 
   const snapshot = structuredClone(game);
   assert.deepEqual(viewMiwu(game, null), empty);
   const wei = viewMiwu(game, 'wei'), shu = viewMiwu(game, 'shu'), wu = viewMiwu(game, 'wu');
-  assert.deepEqual([wei.visible.length, shu.visible.length, wu.visible.length], [45, 26, 28]);
+  assert.deepEqual([wei.visible.length, shu.visible.length, wu.visible.length], [47, 26, 28]);
   assert.deepEqual(wei.pieces.filter(piece => piece.faction !== 'wei'), [p('wu', 'advisor', 1, 0), p('shu', 'advisor', 7, 0)]);
   assert.deepEqual(shu.pieces.filter(piece => piece.faction === 'wu'), [p('wu', 'feng', 3, 2)]);
   assert.deepEqual(wu.pieces.filter(piece => piece.faction === 'shu'), [p('shu', 'feng', 5, 2)]);

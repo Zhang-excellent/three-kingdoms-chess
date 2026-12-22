@@ -158,7 +158,7 @@ try {
   const line = [[4,6,4,5],[6,0,6,1],[3,2,3,3],[4,5,4,4],[6,1,6,0],[1,2,4,2],[4,4,4,3],[6,0,6,1],[4,2,4,9]];
   const cell = (x, y) => `.fog-board [data-x="${x}"][data-y="${y}"]`;
   let game = newMiwuGame();
-  for (const [x, y, tx, ty] of line) {
+  async function play([x, y, tx, ty]) {
     const p = players.find(player => player.faction === game.turn);
     await p.click(cell(x, y));
     await p.has(cell(tx, ty) + '.target');
@@ -166,6 +166,9 @@ try {
     await p.click(cell(tx, ty));
     game = moveMiwu(game, game.pieces.find(piece => piece.x === x && piece.y === y).id, { x: tx, y: ty });
     await all(player => player.check(game));
+  }
+  for (const move of line) {
+    await play(move);
     if (game.history.length === 4) {
       await shu.evaluate('window.beforeReload = true');
       await shu.call('Page.reload', { ignoreCache: true });
@@ -180,13 +183,21 @@ try {
   await wu.click('.replay [aria-label="下一手"]');
   await wu.has(cell(4, 9) + ' .piece.wu');
   await start();
-  await wei.click('[data-offer]');
-  await shu.click('[data-agree]');
+  game = newMiwuGame();
+  for (const move of [[2,9,3,8],[6,0,6,1],[3,2,3,3],[6,9,5,8]]) await play(move);
+  for (const x of [3, 5]) assert.equal(await wei.evaluate(
+    `document.querySelector('${cell(x, 8)} .piece.wei').textContent.trim()`), '仕');
+  await shu.click('[data-offer]');
+  await wei.click('[data-agree]');
   await wu.click('[data-agree]');
   await all(p => p.has('main[data-phase="finished"][data-result="draw"]'));
+  await wei.click('.replay [aria-label="上一手"]');
+  await wei.has(cell(6, 9) + ' .piece.wei');
+  await wei.click('.replay [aria-label="下一手"]');
+  await wei.has(cell(5, 8) + ' .piece.wei');
   await wei.capture('draw');
   assert.deepEqual(exceptions, []);
-  console.log('三人独立浏览器、桌面与手机触摸模拟、三方视野、刷新重连、九手联盟胜、再开和棋通过。', output);
+  console.log('三人独立浏览器、桌面与手机触摸模拟、三方视野、刷新重连、九手联盟胜、再开双仕出动、和棋及复盘通过。', output);
 } finally {
   socket?.close();
   browser.kill();
